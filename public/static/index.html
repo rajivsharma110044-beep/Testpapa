@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vedic Hora & Sukshma Hora Calculator</title>
+    <meta name="description" content="Calculate Vedic Planetary Horas and 7-part Sukshma Hora subdivisions using Swiss Ephemeris with Lahiri ayanamsha. High precision, A4 portrait printing, Excel and PDF exports." />
+    
+    <!-- Google Fonts: Inter & Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+    <!-- ───── Header ───── -->
+    <header class="app-header">
+        <div class="header-inner">
+            <div class="header-brand">
+                <div class="header-logo-glow">
+                    <svg class="header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <circle cx="12" cy="12" r="10" />
+                        <circle cx="12" cy="12" r="4" stroke-dasharray="2 2" />
+                        <line x1="12" y1="2" x2="12" y2="5" />
+                        <line x1="12" y1="19" x2="12" y2="22" />
+                        <line x1="2" y1="12" x2="5" y2="12" />
+                        <line x1="19" y1="12" x2="22" y2="12" />
+                        <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="header-title">Vedic Hora &amp; Sukshma Hora</h1>
+                    <p class="header-subtitle">Swiss Ephemeris &middot; Lahiri Sidereal &middot; Chaldean Planetary Order</p>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <div class="ist-clock-badge" id="istClockBadge" title="Current Indian Standard Time">
+                    <span class="clock-dot"></span>
+                    <span id="istClockText">IST --:--:--</span>
+                </div>
+                <button class="theme-toggle-btn" id="themeToggleBtn" type="button" title="Toggle Dark / Light Theme" aria-label="Toggle theme">
+                    <svg class="theme-icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="5" />
+                        <line x1="12" y1="1" x2="12" y2="3" />
+                        <line x1="12" y1="21" x2="12" y2="23" />
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                        <line x1="1" y1="12" x2="3" y2="12" />
+                        <line x1="21" y1="12" x2="23" y2="12" />
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                    </svg>
+                    <svg class="theme-icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+                        <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ───── Main Container ───── -->
+    <main class="main-content">
+        <!-- ───── Input Panel ───── -->
+        <section class="card input-panel" id="inputPanel">
+            <div class="card-header">
+                <span class="card-tag">Query Configuration</span>
+                <h2 class="card-title">Select Parameters</h2>
+            </div>
+
+            <div class="input-grid">
+                <!-- Date -->
+                <div class="input-group" id="dateGroup">
+                    <div class="input-label-row">
+                        <label for="dateInput">Date</label>
+                        <button type="button" class="btn-text-link" id="btnToday">Today</button>
+                    </div>
+                    <input type="date" id="dateInput" required />
+                </div>
+
+                <!-- Location -->
+                <div class="input-group" id="locationGroup">
+                    <label for="locationSelect">Location Preset</label>
+                    <select id="locationSelect">
+                        <option value="" disabled>Loading locations…</option>
+                    </select>
+                </div>
+
+                <!-- From Time -->
+                <div class="input-group" id="fromTimeGroup">
+                    <label for="fromTimeInput">From Time (24h)</label>
+                    <input type="time" id="fromTimeInput" value="08:00" step="60" required />
+                </div>
+
+                <!-- To Time -->
+                <div class="input-group" id="toTimeGroup">
+                    <label for="toTimeInput">To Time (24h)</label>
+                    <input type="time" id="toTimeInput" value="16:00" step="60" required />
+                </div>
+
+                <!-- Generate Button -->
+                <div class="input-group input-group-btn">
+                    <label class="label-spacer">&nbsp;</label>
+                    <button id="generateBtn" class="btn-generate" type="button">
+                        <span class="btn-icon">⚡</span>
+                        <span class="btn-text">Generate Hora Table</span>
+                        <span class="btn-spinner" style="display:none;"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Preset Pills -->
+            <div class="quick-presets-row">
+                <span class="presets-label">Quick Presets:</span>
+                <div class="preset-pills">
+                    <button type="button" class="preset-pill" data-preset="full_day">Full Vedic Day (Sunrise to Next Sunrise)</button>
+                    <button type="button" class="preset-pill" data-preset="dina">Daytime (Sunrise – Sunset)</button>
+                    <button type="button" class="preset-pill" data-preset="ratri">Nighttime (Sunset – Sunrise)</button>
+                    <button type="button" class="preset-pill" data-preset="morning">Morning (08:00 – 12:00)</button>
+                    <button type="button" class="preset-pill" data-preset="afternoon">Afternoon (12:00 – 16:00)</button>
+                    <button type="button" class="preset-pill" data-preset="evening">Evening (16:00 – 20:00)</button>
+                </div>
+            </div>
+
+            <!-- Error Messages Banner -->
+            <div id="errorBanner" class="error-banner" style="display:none;" role="alert"></div>
+        </section>
+
+        <!-- ───── Astronomical Summary Cards ───── -->
+        <section id="summarySection" class="summary-section" style="display:none;">
+            <div class="summary-cards-grid">
+                <!-- Location Card -->
+                <div class="summary-card">
+                    <div class="summary-card-header">
+                        <span class="card-icon">📍</span>
+                        <span class="summary-card-title">Location</span>
+                    </div>
+                    <div class="summary-card-body">
+                        <div class="summary-highlight" id="summaryLocation">—</div>
+                        <div class="summary-sub" id="summaryCoords">—</div>
+                    </div>
+                </div>
+
+                <!-- Solar Timing Card -->
+                <div class="summary-card">
+                    <div class="summary-card-header">
+                        <span class="card-icon">🌅</span>
+                        <span class="summary-card-title">Solar Timings (IST)</span>
+                    </div>
+                    <div class="summary-card-body">
+                        <div class="timing-row">
+                            <span class="timing-label">Sunrise:</span>
+                            <span class="timing-value" id="summarySunrise">—</span>
+                        </div>
+                        <div class="timing-row">
+                            <span class="timing-label">Sunset:</span>
+                            <span class="timing-value" id="summarySunset">—</span>
+                        </div>
+                        <div class="summary-sub" id="summaryDayHora">—</div>
+                    </div>
+                </div>
+
+                <!-- Vedic Day Ruler Card -->
+                <div class="summary-card">
+                    <div class="summary-card-header">
+                        <span class="card-icon">🪐</span>
+                        <span class="summary-card-title">Vedic Day Ruler (Vara)</span>
+                    </div>
+                    <div class="summary-card-body">
+                        <div class="day-ruler-badge" id="summaryDayRulerBadge">
+                            <span class="day-ruler-dot"></span>
+                            <span class="day-ruler-name" id="summaryDayRuler">—</span>
+                        </div>
+                        <div class="summary-sub" id="summaryNextSunrise">—</div>
+                    </div>
+                </div>
+
+                <!-- Moon Nakshatra Card -->
+                <div class="summary-card">
+                    <div class="summary-card-header">
+                        <span class="card-icon">🌙</span>
+                        <span class="summary-card-title">Moon Nakshatra</span>
+                    </div>
+                    <div class="summary-card-body">
+                        <div class="summary-highlight" id="summaryNakshatra">—</div>
+                        <div class="summary-sub" id="summaryNakshatraSub">—</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ───── Table Toolbar & Controls ───── -->
+        <section id="toolbarSection" class="toolbar-section card" style="display:none;">
+            <div class="toolbar-inner">
+                <!-- Planet Filter -->
+                <div class="filter-group">
+                    <span class="filter-label">Filter Ruler:</span>
+                    <div class="filter-pills" id="planetFilters">
+                        <button type="button" class="filter-pill active" data-ruler="all">All</button>
+                        <button type="button" class="filter-pill" data-ruler="Surya">Surya</button>
+                        <button type="button" class="filter-pill" data-ruler="Chandra">Chandra</button>
+                        <button type="button" class="filter-pill" data-ruler="Mangal">Mangal</button>
+                        <button type="button" class="filter-pill" data-ruler="Budh">Budh</button>
+                        <button type="button" class="filter-pill" data-ruler="Guru">Guru</button>
+                        <button type="button" class="filter-pill" data-ruler="Shukra">Shukra</button>
+                        <button type="button" class="filter-pill" data-ruler="Shani">Shani</button>
+                    </div>
+                </div>
+
+                <!-- View & Export Actions -->
+                <div class="toolbar-actions">
+                    <div class="view-mode-toggle">
+                        <button type="button" class="btn-toggle active" id="btnHandwritingMode" title="Generous row height for handwriting">Handwriting View</button>
+                        <button type="button" class="btn-toggle" id="btnCompactMode" title="Compact dense row height">Compact View</button>
+                    </div>
+
+                    <div class="export-buttons">
+                        <button id="downloadExcelBtn" class="btn-action btn-excel" type="button" title="Download Excel workbook (.xlsx)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
+                                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                                <line x1="16" y1="13" x2="8" y2="13" />
+                                <line x1="16" y1="17" x2="8" y2="17" />
+                                <polyline points="10 9 9 9 8 9" />
+                            </svg>
+                            <span>Download Excel</span>
+                        </button>
+
+                        <button id="downloadPdfBtn" class="btn-action btn-pdf" type="button" title="Download A4 Portrait PDF report">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
+                                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                                <line x1="12" y1="18" x2="12" y2="12" />
+                                <line x1="9" y1="15" x2="15" y2="15" />
+                            </svg>
+                            <span>Download PDF</span>
+                        </button>
+
+                        <button id="printTableBtn" class="btn-action btn-print" type="button" title="Print directly using browser print">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
+                                <polyline points="6 9 6 2 18 2 18 9" />
+                                <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
+                                <rect x="6" y="14" width="12" height="8" />
+                            </svg>
+                            <span>Print</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ───── Table Preview ───── -->
+        <section id="tableSection" class="table-section card" style="display:none;">
+            <div class="table-header-bar">
+                <div class="table-title-group">
+                    <h3 class="table-title">Hora &amp; Sukshma Hora Schedule</h3>
+                    <span class="table-badge" id="rowCountBadge">0 Subdivisions</span>
+                </div>
+                <div class="table-legend-inline">
+                    <span class="legend-item"><span class="legend-dot main-dot"></span> Main Hora Ruler (Subdivision #1)</span>
+                    <span class="legend-item"><span class="legend-dot sub-dot"></span> Sukshma Subdivisions (#2–#7)</span>
+                </div>
+            </div>
+
+            <div class="table-wrapper" id="tableWrapper">
+                <!-- Dynamically generated table -->
+            </div>
+        </section>
+
+        <!-- ───── Reference & Documentation Accordion ───── -->
+        <details class="ref-accordion card">
+            <summary class="ref-summary">
+                <span class="ref-summary-title">📖 Astronomical Method &amp; Calculation Rules</span>
+                <span class="ref-toggle-icon">▾</span>
+            </summary>
+            <div class="ref-content">
+                <div class="ref-grid">
+                    <div class="ref-col">
+                        <h4>1. Vedic Planetary Day (Vara)</h4>
+                        <p>The Vedic day strictly commences at the local astronomical sunrise calculated via Swiss Ephemeris. The first Hora is ruled by the weekday planetary ruler, and subsequent Horas proceed in Chaldean order (Saturn &rarr; Jupiter &rarr; Mars &rarr; Sun &rarr; Venus &rarr; Mercury &rarr; Moon).</p>
+                    </div>
+                    <div class="ref-col">
+                        <h4>2. Dina &amp; Ratri Horas</h4>
+                        <p>The daylight period (sunrise to sunset) is divided into 12 equal Dina Horas. The nighttime period (sunset to next sunrise) is divided into 12 equal Ratri Horas. Each Hora's exact duration reflects true seasonal daylight length.</p>
+                    </div>
+                    <div class="ref-col">
+                        <h4>3. 7 Sukshma Subdivisions</h4>
+                        <p>Each Hora is subdivided into exactly 7 equal parts. The 1st subdivision belongs to the Hora lord itself. Subdivisions 2 through 7 cycle sequentially through the Chaldean sequence.</p>
+                    </div>
+                    <div class="ref-col">
+                        <h4>4. Boundary Minute Sharing</h4>
+                        <p>If a subdivision boundary occurs mid-minute (e.g. at 06:28:15), the clock minute <code>28</code> belongs to both the ending subdivision and the starting subdivision so no minute is omitted.</p>
+                    </div>
+                </div>
+            </div>
+        </details>
+    </main>
+
+    <!-- ───── Footer ───── -->
+    <footer class="app-footer">
+        <p>Vedic Hora &amp; Sukshma Hora Calculator &middot; Powered by Swiss Ephemeris &middot; Lahiri / Chitrapaksha Ayanamsha &middot; Indian Standard Time (IST, UTC+5:30)</p>
+    </footer>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

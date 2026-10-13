@@ -2,6 +2,7 @@
 FastAPI web application for the Vedic Hora & Sukshma Hora Calculator.
 Serves the frontend and provides API endpoints for calculations, solar times,
 Excel workbook downloads, and high-precision A4 portrait PDF downloads.
+Fully compatible with both local development and Vercel serverless deployment.
 
 Usage:
     python web_app.py
@@ -25,7 +26,7 @@ if sys.platform == "win32":
     except Exception:
         pass
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -51,7 +52,12 @@ from hora_calculator.config import LOCATION_PRESETS, WEEKDAY_RULERS, PLANET_CHAL
 # Initialize Swiss Ephemeris once at startup
 init_swiss_ephemeris()
 
-app = FastAPI(title="Vedic Hora & Sukshma Hora Calculator")
+app = FastAPI(
+    title="Vedic Hora & Sukshma Hora Calculator",
+    redirect_slashes=False,
+    docs_url="/docs",
+    openapi_url="/openapi.json",
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -60,10 +66,56 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount static files directory
+
+# ─── Vercel Path Normalization Middleware ────────────────────────────────────
+
+@app.middleware("http")
+async def vercel_path_rewrite_middleware(request: Request, call_next):
+    """
+    Normalizes incoming request paths on Vercel where internal rewrites
+    may prepend '/api/index.py' or '/api/index'.
+    """
+    path = request.scope.get("path", "")
+    for prefix in ["/api/index.py", "/api/index"]:
+        if path.startswith(prefix):
+            path = path[len(prefix):]
+            if not path.startswith("/"):
+                path = "/" + path
+            request.scope["path"] = path
+            break
+    if not request.scope.get("path"):
+        request.scope["path"] = "/"
+    return await call_next(request)
+
+
+# ─── Helper: File Content Finder ─────────────────────────────────────────────
+
+def _get_file_content(filename: str) -> str:
+    """Finds and reads static file content from multiple candidate locations."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.join(base_dir, "static", filename),
+        os.path.join(base_dir, "public", filename),
+        os.path.join(base_dir, filename),
+        os.path.join(base_dir, "public", "static", filename),
+        os.path.join(os.getcwd(), "static", filename),
+        os.path.join(os.getcwd(), "public", filename),
+        os.path.join(os.getcwd(), filename),
+    ]
+    for c in candidates:
+        if os.path.exists(c) and os.path.isfile(c):
+            try:
+                with open(c, "r", encoding="utf-8") as f:
+                    return f.read()
+            except Exception:
+                pass
+    return ""
+
+
+# Mount static directory if it exists locally
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
-os.makedirs(STATIC_DIR, exist_ok=True)
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+if os.path.exists(STATIC_DIR):
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 # ─── Pydantic Request Model ─────────────────────────────────────────────────
@@ -128,7 +180,6 @@ def _horas_to_json(horas: List[Hora], query_start: datetime, query_end: datetime
     rows = []
     for hora in horas:
         for sub in hora.sukshma_horas:
-            # Skip subdivisions outside the query range
             if sub.end_time <= query_start or sub.start_time >= query_end:
                 continue
 
@@ -153,16 +204,40 @@ def _horas_to_json(horas: List[Hora], query_start: datetime, query_end: datetime
     return rows
 
 
-# ─── API Endpoints ───────────────────────────────────────────────────────────
+# ─── Static Frontend Endpoints ───────────────────────────────────────────────
 
 @app.get("/", response_class=HTMLResponse)
+@app.get("/index.html", response_class=HTMLResponse)
+@app.get("/api", response_class=HTMLResponse)
+@app.get("/api/", response_class=HTMLResponse)
+@app.get("/api/index.py", response_class=HTMLResponse)
 async def serve_index():
     """Serves the main single-page application."""
-    index_path = os.path.join(STATIC_DIR, "index.html")
-    with open(index_path, "r", encoding="utf-8") as f:
-        return HTMLResponse(content=f.read())
+    content = _get_file_content("index.html")
+    if content:
+        return HTMLResponse(content=content)
+    return HTMLResponse(content="<!DOCTYPE html><html><body><h1>Vedic Hora & Sukshma Hora Calculator</h1><p>Application is loading...</p></body></html>")
 
 
+@app.get("/style.css")
+@app.get("/static/style.css")
+async def serve_css():
+    """Serves the CSS stylesheet directly."""
+    content = _get_file_content("style.css")
+    return Response(content=content, media_type="text/css")
+
+
+@app.get("/app.js")
+@app.get("/static/app.js")
+async def serve_js():
+    """Serves the frontend JavaScript directly."""
+    content = _get_file_content("app.js")
+    return Response(content=content, media_type="application/javascript")
+
+
+# ─── API Endpoints (Registered with and without /api prefix) ─────────────────
+
+@app.get("/locations")
 @app.get("/api/locations")
 async def get_locations():
     """Returns available location presets."""
@@ -177,6 +252,7 @@ async def get_locations():
     return JSONResponse(content={"locations": locations})
 
 
+@app.get("/solar-times")
 @app.get("/api/solar-times")
 async def get_solar_times(
     date_str: str = Query(..., alias="date"),
@@ -206,6 +282,7 @@ async def get_solar_times(
     })
 
 
+@app.post("/calculate")
 @app.post("/api/calculate")
 async def calculate(req: CalculationRequest):
     """Runs calculation and returns the table data along with astronomical info as JSON."""
@@ -256,6 +333,7 @@ async def calculate(req: CalculationRequest):
     })
 
 
+@app.post("/download/excel")
 @app.post("/api/download/excel")
 async def download_excel(req: CalculationRequest):
     """Generates and downloads the Excel workbook."""
@@ -288,6 +366,7 @@ async def download_excel(req: CalculationRequest):
     )
 
 
+@app.post("/download/pdf")
 @app.post("/api/download/pdf")
 async def download_pdf(req: CalculationRequest):
     """Generates and downloads the PDF report using ReportLab strictly in portrait orientation."""
