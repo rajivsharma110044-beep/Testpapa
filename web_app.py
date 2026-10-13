@@ -67,25 +67,7 @@ app.add_middleware(
 )
 
 
-# ─── Vercel Path Normalization Middleware ────────────────────────────────────
 
-@app.middleware("http")
-async def vercel_path_rewrite_middleware(request: Request, call_next):
-    """
-    Normalizes incoming request paths on Vercel where internal rewrites
-    may prepend '/api/index.py' or '/api/index'.
-    """
-    path = request.scope.get("path", "")
-    for prefix in ["/api/index.py", "/api/index"]:
-        if path.startswith(prefix):
-            path = path[len(prefix):]
-            if not path.startswith("/"):
-                path = "/" + path
-            request.scope["path"] = path
-            break
-    if not request.scope.get("path"):
-        request.scope["path"] = "/"
-    return await call_next(request)
 
 
 # ─── Helper: File Content Finder ─────────────────────────────────────────────
