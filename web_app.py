@@ -1,0 +1,511 @@
+"""
+FastAPI web application for the Vedic Hora & Sukshma Hora Calculator.
+Serves the frontend and provides API endpoints for calculations, solar times,
+Excel workbook downloads, and high-precision A4 portrait PDF downloads.
+
+Usage:
+    python web_app.py
+    Then open http://127.0.0.1:8000 in your browser.
+"""
+
+import os
+import sys
+import io
+import tempfile
+from datetime import datetime, date, timedelta
+from typing import List, Dict, Any, Optional
+
+# Reconfigure stdout for UTF-8 on Windows terminals
+if sys.platform == "win32":
+    try:
+        if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
+            sys.stdout.reconfigure(encoding="utf-8")
+        if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
+            sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, field_validator
+
+# Import existing calculation modules
+from hora_calculator.swiss_ephemeris import init_swiss_ephemeris, get_solar_rise_set
+from hora_calculator.location_manager import Location, get_location_by_preset_id
+from hora_calculator.time_utils import (
+    parse_date_and_time_range,
+    format_time_hhmm,
+    format_time_hhmmss,
+    format_duration,
+    IST_TZ,
+    get_overlapping_clock_minutes,
+)
+from hora_calculator.hora_calculator import get_horas_for_interval, Hora
+from hora_calculator.sukshma_hora import SukshmaHora
+from hora_calculator.nakshatra import calculate_nakshatra_report
+from hora_calculator.excel_exporter import export_to_excel
+from hora_calculator.config import LOCATION_PRESETS, WEEKDAY_RULERS, PLANET_CHALDEAN_ORDER
+
+# Initialize Swiss Ephemeris once at startup
+init_swiss_ephemeris()
+
+app = FastAPI(title="Vedic Hora & Sukshma Hora Calculator")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Mount static files directory
+STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
+os.makedirs(STATIC_DIR, exist_ok=True)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+# ─── Pydantic Request Model ─────────────────────────────────────────────────
+
+class CalculationRequest(BaseModel):
+    date_str: str
+    from_time: str
+    to_time: str
+    location_id: str
+
+    @field_validator("date_str")
+    @classmethod
+    def validate_date(cls, v):
+        v = v.strip()
+        try:
+            datetime.strptime(v, "%Y-%m-%d")
+        except ValueError:
+            raise ValueError(f"Invalid date format: '{v}'. Use YYYY-MM-DD.")
+        return v
+
+    @field_validator("from_time", "to_time")
+    @classmethod
+    def validate_time(cls, v):
+        v = v.strip()
+        if not v:
+            raise ValueError("Time cannot be empty.")
+        return v
+
+    @field_validator("location_id")
+    @classmethod
+    def validate_location(cls, v):
+        v = v.strip()
+        if v not in LOCATION_PRESETS:
+            raise ValueError(f"Invalid location ID: '{v}'.")
+        return v
+
+
+# ─── Helper: Run Calculation ─────────────────────────────────────────────────
+
+def _run_calculation(req: CalculationRequest):
+    """Runs the full Hora calculation and returns structured data."""
+    loc = get_location_by_preset_id(req.location_id)
+    if not loc:
+        raise HTTPException(status_code=400, detail=f"Invalid location ID: {req.location_id}")
+
+    try:
+        start_dt, end_dt = parse_date_and_time_range(req.date_str, req.from_time, req.to_time)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    # Calculate Horas
+    horas = get_horas_for_interval(start_dt, end_dt, loc)
+
+    # Calculate Nakshatra report
+    nak_report = calculate_nakshatra_report(start_dt, end_dt)
+
+    return loc, start_dt, end_dt, horas, nak_report
+
+
+def _horas_to_json(horas: List[Hora], query_start: datetime, query_end: datetime) -> List[Dict]:
+    """Converts Hora objects to JSON-serializable dicts for the frontend."""
+    rows = []
+    for hora in horas:
+        for sub in hora.sukshma_horas:
+            # Skip subdivisions outside the query range
+            if sub.end_time <= query_start or sub.start_time >= query_end:
+                continue
+
+            eff_start = max(sub.start_time, query_start)
+            eff_end = min(sub.end_time, query_end)
+            minutes_data = get_overlapping_clock_minutes(eff_start, eff_end)
+
+            rows.append({
+                "subdivision_name": sub.display_name,
+                "subdivision_index": sub.subdivision_index,
+                "ruler_vedic": sub.ruler_vedic,
+                "ruler_color_hex": sub.ruler_color_hex,
+                "time_range": f"{format_time_hhmm(sub.start_time)}–{format_time_hhmm(sub.end_time)}",
+                "is_main_ruler": sub.subdivision_index == 1,
+                "hora_ruler_vedic": hora.ruler_vedic,
+                "hora_ruler_color_hex": hora.ruler_color_hex,
+                "minutes": [
+                    {"label": f"{m_int:02d}", "full_label": m_label}
+                    for _, m_label, m_int in minutes_data
+                ],
+            })
+    return rows
+
+
+# ─── API Endpoints ───────────────────────────────────────────────────────────
+
+@app.get("/", response_class=HTMLResponse)
+async def serve_index():
+    """Serves the main single-page application."""
+    index_path = os.path.join(STATIC_DIR, "index.html")
+    with open(index_path, "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read())
+
+
+@app.get("/api/locations")
+async def get_locations():
+    """Returns available location presets."""
+    locations = []
+    for key, val in LOCATION_PRESETS.items():
+        locations.append({
+            "id": key,
+            "name": val["name"],
+            "latitude": val["latitude"],
+            "longitude": val["longitude"],
+        })
+    return JSONResponse(content={"locations": locations})
+
+
+@app.get("/api/solar-times")
+async def get_solar_times(
+    date_str: str = Query(..., alias="date"),
+    location_id: str = Query("1"),
+):
+    """Calculates sunrise, sunset, and next sunrise for a given date and location."""
+    try:
+        d = datetime.strptime(date_str, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
+
+    loc = get_location_by_preset_id(location_id)
+    if not loc:
+        raise HTTPException(status_code=400, detail=f"Invalid location ID: {location_id}")
+
+    sr_today, ss_today, sr_tomorrow = get_solar_rise_set(d, loc)
+    day_ruler = WEEKDAY_RULERS.get(sr_today.weekday(), "Surya")
+
+    return JSONResponse(content={
+        "sunrise": format_time_hhmm(sr_today),
+        "sunrise_full": format_time_hhmmss(sr_today),
+        "sunset": format_time_hhmm(ss_today),
+        "sunset_full": format_time_hhmmss(ss_today),
+        "next_sunrise": format_time_hhmm(sr_tomorrow),
+        "next_sunrise_full": format_time_hhmmss(sr_tomorrow),
+        "day_ruler": day_ruler,
+    })
+
+
+@app.post("/api/calculate")
+async def calculate(req: CalculationRequest):
+    """Runs calculation and returns the table data along with astronomical info as JSON."""
+    try:
+        loc, start_dt, end_dt, horas, nak_report = _run_calculation(req)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Calculation error: {str(e)}")
+
+    # Solar data
+    sr_today, ss_today, sr_tomorrow = get_solar_rise_set(start_dt.date(), loc)
+    day_length_sec = (ss_today - sr_today).total_seconds()
+    night_length_sec = (sr_tomorrow - ss_today).total_seconds()
+    day_hora_duration_mins = round(day_length_sec / 12 / 60, 1)
+    night_hora_duration_mins = round(night_length_sec / 12 / 60, 1)
+    day_ruler = WEEKDAY_RULERS.get(sr_today.weekday(), "Surya")
+
+    # Moon Nakshatra info
+    nak_info = {
+        "nakshatra_name": nak_report.start_position.nakshatra_name,
+        "pada": nak_report.start_position.pada,
+        "ruler": nak_report.start_position.nakshatra_ruler,
+        "longitude": nak_report.start_position.formatted_longitude,
+    }
+
+    rows = _horas_to_json(horas, start_dt, end_dt)
+
+    return JSONResponse(content={
+        "success": True,
+        "location": {
+            "name": loc.name,
+            "latitude": loc.latitude,
+            "longitude": loc.longitude,
+            "elevation": loc.elevation,
+        },
+        "date": req.date_str,
+        "from_time": req.from_time,
+        "to_time": req.to_time,
+        "sunrise": format_time_hhmmss(sr_today),
+        "sunset": format_time_hhmmss(ss_today),
+        "next_sunrise": format_time_hhmmss(sr_tomorrow),
+        "day_ruler": day_ruler,
+        "day_hora_duration_mins": day_hora_duration_mins,
+        "night_hora_duration_mins": night_hora_duration_mins,
+        "nakshatra": nak_info,
+        "rows": rows,
+    })
+
+
+@app.post("/api/download/excel")
+async def download_excel(req: CalculationRequest):
+    """Generates and downloads the Excel workbook."""
+    try:
+        loc, start_dt, end_dt, horas, nak_report = _run_calculation(req)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Excel generation error: {str(e)}")
+
+    # Generate Excel to a temp directory
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        xlsx_path = export_to_excel(
+            horas=horas,
+            nakshatra_report=nak_report,
+            loc=loc,
+            query_start=start_dt,
+            query_end=end_dt,
+            output_dir=tmp_dir,
+        )
+
+        filename = f"Hora_Table_{req.date_str}.xlsx"
+        with open(xlsx_path, "rb") as f:
+            content = f.read()
+
+    return StreamingResponse(
+        io.BytesIO(content),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/download/pdf")
+async def download_pdf(req: CalculationRequest):
+    """Generates and downloads the PDF report using ReportLab strictly in portrait orientation."""
+    try:
+        loc, start_dt, end_dt, horas, nak_report = _run_calculation(req)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"PDF generation error: {str(e)}")
+
+    try:
+        pdf_bytes = generate_pdf_report(horas, loc, start_dt, end_dt)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"PDF rendering error: {str(e)}")
+
+    filename = f"Hora_Table_{req.date_str}.pdf"
+    return StreamingResponse(
+        io.BytesIO(pdf_bytes),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+# ─── PDF Generation with ReportLab ──────────────────────────────────────────
+
+def generate_pdf_report(
+    horas: List[Hora],
+    loc: Location,
+    query_start: datetime,
+    query_end: datetime,
+) -> bytes:
+    """
+    Generates a PDF report with the continuous Hora/Sukshma table using ReportLab.
+    Strictly A4 Portrait orientation with executive title header and pastel tints.
+    Returns the PDF content as bytes.
+    """
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import mm
+    from reportlab.lib.colors import HexColor, white
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT
+
+    PAGE_WIDTH, PAGE_HEIGHT = A4  # 595.28 x 841.89 points (Portrait)
+    LEFT_MARGIN = 15 * mm
+    RIGHT_MARGIN = 15 * mm
+    TOP_MARGIN = 14 * mm
+    BOTTOM_MARGIN = 14 * mm
+    USABLE_WIDTH = PAGE_WIDTH - LEFT_MARGIN - RIGHT_MARGIN
+
+    # Soft pastel fills for main ruler rows
+    PLANET_PDF_FILLS = {
+        "Chandra": HexColor("#EBF8FF"),
+        "Shani": HexColor("#EDF2F7"),
+        "Guru": HexColor("#FEFCBF"),
+        "Mangal": HexColor("#FFF5F5"),
+        "Surya": HexColor("#FFFAF0"),
+        "Shukra": HexColor("#E6FFFA"),
+        "Budh": HexColor("#F0FFF4"),
+    }
+
+    # Solar data for metadata banner
+    sr_today, ss_today, sr_tomorrow = get_solar_rise_set(query_start.date(), loc)
+    day_ruler = WEEKDAY_RULERS.get(sr_today.weekday(), "Surya")
+
+    # Build row data
+    all_rows = []
+    for hora in horas:
+        for sub in hora.sukshma_horas:
+            if sub.end_time <= query_start or sub.start_time >= query_end:
+                continue
+            eff_start = max(sub.start_time, query_start)
+            eff_end = min(sub.end_time, query_end)
+            minutes_data = get_overlapping_clock_minutes(eff_start, eff_end)
+
+            all_rows.append({
+                "name": sub.display_name,
+                "time": f"{format_time_hhmm(sub.start_time)}–{format_time_hhmm(sub.end_time)}",
+                "minutes": [f"{m_int:02d}" for _, _, m_int in minutes_data],
+                "is_main": sub.subdivision_index == 1,
+                "ruler": sub.ruler_vedic,
+            })
+
+    if not all_rows:
+        raise ValueError("No subdivision rows to render.")
+
+    # Determine maximum minute columns needed
+    max_mins = max(len(r["minutes"]) for r in all_rows)
+    max_mins = max(max_mins, 1)
+
+    # Column widths: Subdivision (col A), Time (col B), then minute boxes
+    col_a_width = 28 * mm
+    col_b_width = 28 * mm
+    remaining = USABLE_WIDTH - col_a_width - col_b_width
+    min_col_width = remaining / max_mins if max_mins > 0 else 10 * mm
+    min_col_width = min(min_col_width, 11 * mm)
+
+    col_widths = [col_a_width, col_b_width] + [min_col_width] * max_mins
+    actual_table_width = col_a_width + col_b_width + min_col_width * max_mins
+
+    # Header block styles
+    styles = getSampleStyleSheet()
+    title_p = Paragraph(
+        "<b>VEDIC HORA &amp; SUKSHMA HORA SCHEDULE</b><br/>"
+        "<font size='7' color='#718096'>Swiss Ephemeris &middot; Lahiri Sidereal &middot; Chaldean Planetary Sequence</font>",
+        ParagraphStyle('DocTitle', parent=styles['Normal'], fontSize=11, leading=14, alignment=TA_CENTER, textColor=HexColor("#1A202C"))
+    )
+    meta_p = Paragraph(
+        f"<b>Date:</b> {query_start.strftime('%Y-%m-%d')} &nbsp;|&nbsp; "
+        f"<b>Location:</b> {loc.name} &nbsp;|&nbsp; "
+        f"<b>Interval:</b> {format_time_hhmm(query_start)}–{format_time_hhmm(query_end)}<br/>"
+        f"<b>Sunrise:</b> {format_time_hhmmss(sr_today)} &nbsp;|&nbsp; "
+        f"<b>Sunset:</b> {format_time_hhmmss(ss_today)} &nbsp;|&nbsp; "
+        f"<b>Day Ruler (Vara):</b> {day_ruler}",
+        ParagraphStyle('DocMeta', parent=styles['Normal'], fontSize=7.5, leading=10.5, alignment=TA_CENTER, textColor=HexColor("#2D3748"))
+    )
+
+    header_table = Table([[title_p], [meta_p]], colWidths=[actual_table_width])
+    header_table.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
+        ('TOPPADDING', (0, 0), (-1, -1), 1),
+    ]))
+
+    # Build data table
+    header = ["Subdivision", "Time"] + [""] * max_mins
+    table_data = [header]
+    row_meta = [{"is_main": False, "ruler": ""}]
+
+    for r in all_rows:
+        row = [r["name"], r["time"]]
+        mins = r["minutes"]
+        row.extend(mins + [""] * (max_mins - len(mins)))
+        table_data.append(row)
+        row_meta.append({"is_main": r["is_main"], "ruler": r["ruler"]})
+
+    # Table styles
+    style_commands = [
+        # Table Header
+        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1A202C")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, 0), 8),
+        ("ALIGN", (0, 0), (-1, 0), "CENTER"),
+        ("VALIGN", (0, 0), (-1, 0), "MIDDLE"),
+        ("BOTTOMPADDING", (0, 0), (-1, 0), 3),
+        ("TOPPADDING", (0, 0), (-1, 0), 3),
+
+        # All data cells
+        ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+        ("FONTSIZE", (0, 1), (-1, -1), 7.5),
+        ("VALIGN", (0, 1), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 1), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 1), (-1, -1), 12),  # Handwriting room
+
+        # Subdivision column bold
+        ("FONTNAME", (0, 1), (0, -1), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 1), (0, -1), 7.5),
+        ("ALIGN", (0, 1), (0, -1), "LEFT"),
+        ("LEFTPADDING", (0, 1), (0, -1), 4),
+
+        # Time column centered
+        ("ALIGN", (1, 1), (1, -1), "CENTER"),
+        ("FONTSIZE", (1, 1), (1, -1), 7),
+
+        # Minute cells centered
+        ("ALIGN", (2, 1), (-1, -1), "CENTER"),
+        ("FONTSIZE", (2, 1), (-1, -1), 7.5),
+        ("FONTNAME", (2, 1), (-1, -1), "Helvetica-Bold"),
+
+        # Grid lines
+        ("GRID", (0, 0), (-1, -1), 0.4, HexColor("#A0AEC0")),
+
+        # White background default
+        ("BACKGROUND", (0, 1), (-1, -1), white),
+    ]
+
+    # Apply main ruler tint to Column A only
+    for row_idx in range(1, len(table_data)):
+        meta = row_meta[row_idx]
+        if meta["is_main"]:
+            fill = PLANET_PDF_FILLS.get(meta["ruler"], HexColor("#FEFCBF"))
+            style_commands.append(("BACKGROUND", (0, row_idx), (0, row_idx), fill))
+
+    ROW_HEIGHT = 22  # points (plenty of room for writing)
+    row_heights = [16] + [ROW_HEIGHT] * (len(table_data) - 1)
+
+    table = Table(table_data, colWidths=col_widths, rowHeights=row_heights, repeatRows=1)
+    table.setStyle(TableStyle(style_commands))
+
+    # Build the document
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=LEFT_MARGIN,
+        rightMargin=RIGHT_MARGIN,
+        topMargin=TOP_MARGIN,
+        bottomMargin=BOTTOM_MARGIN,
+        title=f"Hora Table {query_start.strftime('%Y-%m-%d')}",
+    )
+
+    elements = [header_table, Spacer(1, 3 * mm), table]
+    doc.build(elements)
+
+    return buf.getvalue()
+
+
+# ─── Main Entry Point ────────────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    import uvicorn
+    print("=" * 60)
+    print("  VEDIC HORA & SUKSHMA HORA CALCULATOR – WEB APPLICATION")
+    print("=" * 60)
+    print()
+    print("  Open your browser to: http://127.0.0.1:8000")
+    print()
+    print("  Press Ctrl+C to stop the server.")
+    print("=" * 60)
+    uvicorn.run(app, host="127.0.0.1", port=8000, log_level="info")
