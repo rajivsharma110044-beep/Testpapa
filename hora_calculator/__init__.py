@@ -8,6 +8,13 @@ from .swiss_ephemeris import init_swiss_ephemeris, get_solar_rise_set, get_moon_
 from .hora_calculator import Hora, get_horas_for_interval, get_vedic_day_horas
 from .sukshma_hora import SukshmaHora, calculate_sukshma_horas
 from .nakshatra import NakshatraReport, calculate_nakshatra_report, get_nakshatra_at
+from .nakshatra_calendar import (
+    NakshatraOccurrence,
+    find_nakshatra_occurrences,
+    get_nakshatra_info,
+    export_nakshatra_calendar_to_excel,
+    export_nakshatra_calendar_to_csv,
+)
 from .excel_exporter import export_to_excel
 
 __all__ = [
@@ -29,5 +36,10 @@ __all__ = [
     "NakshatraReport",
     "calculate_nakshatra_report",
     "get_nakshatra_at",
+    "NakshatraOccurrence",
+    "find_nakshatra_occurrences",
+    "get_nakshatra_info",
+    "export_nakshatra_calendar_to_excel",
+    "export_nakshatra_calendar_to_csv",
     "export_to_excel",
 ]

@@ -46,8 +46,16 @@ from hora_calculator.time_utils import (
 from hora_calculator.hora_calculator import get_horas_for_interval, Hora
 from hora_calculator.sukshma_hora import SukshmaHora
 from hora_calculator.nakshatra import calculate_nakshatra_report
+from hora_calculator.nakshatra_calendar import (
+    NakshatraOccurrence,
+    find_nakshatra_occurrences,
+    get_nakshatra_info,
+    export_nakshatra_calendar_to_excel,
+    export_nakshatra_calendar_to_csv,
+    NAKSHATRA_SPAN_DEG,
+)
 from hora_calculator.excel_exporter import export_to_excel
-from hora_calculator.config import LOCATION_PRESETS, WEEKDAY_RULERS, PLANET_CHALDEAN_ORDER
+from hora_calculator.config import LOCATION_PRESETS, WEEKDAY_RULERS, PLANET_CHALDEAN_ORDER, NAKSHATRAS
 
 # Initialize Swiss Ephemeris once at startup
 init_swiss_ephemeris()
@@ -76,13 +84,13 @@ def _get_file_content(filename: str) -> str:
     """Finds and reads static file content from multiple candidate locations."""
     base_dir = os.path.dirname(os.path.abspath(__file__))
     candidates = [
+        os.path.join(base_dir, filename),
         os.path.join(base_dir, "static", filename),
         os.path.join(base_dir, "public", filename),
-        os.path.join(base_dir, filename),
         os.path.join(base_dir, "public", "static", filename),
+        os.path.join(os.getcwd(), filename),
         os.path.join(os.getcwd(), "static", filename),
         os.path.join(os.getcwd(), "public", filename),
-        os.path.join(os.getcwd(), filename),
     ]
     for c in candidates:
         if os.path.exists(c) and os.path.isfile(c):
@@ -124,6 +132,39 @@ class CalculationRequest(BaseModel):
         v = v.strip()
         if not v:
             raise ValueError("Time cannot be empty.")
+        return v
+
+    @field_validator("location_id")
+    @classmethod
+    def validate_location(cls, v):
+        v = v.strip()
+        if v not in LOCATION_PRESETS:
+            raise ValueError(f"Invalid location ID: '{v}'.")
+        return v
+
+
+class NakshatraCalendarRequest(BaseModel):
+    nakshatra_id: int
+    from_date: str
+    to_date: str
+    location_id: str = "1"
+    time_format: Optional[str] = "12h"
+
+    @field_validator("nakshatra_id")
+    @classmethod
+    def validate_nakshatra(cls, v):
+        if not (1 <= v <= 27):
+            raise ValueError(f"Invalid Nakshatra ID: {v}. Must be an integer between 1 and 27.")
+        return v
+
+    @field_validator("from_date", "to_date")
+    @classmethod
+    def validate_date(cls, v):
+        v = v.strip()
+        try:
+            datetime.strptime(v, "%Y-%m-%d")
+        except ValueError:
+            raise ValueError(f"Invalid date format: '{v}'. Use YYYY-MM-DD.")
         return v
 
     @field_validator("location_id")
@@ -368,6 +409,124 @@ async def download_pdf(req: CalculationRequest):
     return StreamingResponse(
         io.BytesIO(pdf_bytes),
         media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+# ─── Nakshatra Calendar Endpoints ───────────────────────────────────────────
+
+@app.get("/nakshatras")
+@app.get("/api/nakshatras")
+async def get_nakshatras():
+    """Returns all 27 Nakshatras with indices, names, rulers, and longitude spans."""
+    return JSONResponse(content={"nakshatras": NAKSHATRAS})
+
+
+@app.post("/nakshatra-calendar")
+@app.post("/api/nakshatra-calendar")
+async def calculate_nakshatra_calendar(req: NakshatraCalendarRequest):
+    """
+    Finds all occurrences of the selected Nakshatra overlapping [from_date, to_date].
+    Returns exact start/end timestamps, durations, and multi-day status in IST.
+    """
+    loc = get_location_by_preset_id(req.location_id)
+    if not loc:
+        raise HTTPException(status_code=400, detail=f"Invalid location ID: {req.location_id}")
+
+    d_from = datetime.strptime(req.from_date, "%Y-%m-%d").date()
+    d_to = datetime.strptime(req.to_date, "%Y-%m-%d").date()
+
+    if d_to < d_from:
+        raise HTTPException(status_code=400, detail="To Date must be on or after From Date.")
+
+    if (d_to.year - d_from.year) > 50:
+        raise HTTPException(status_code=400, detail="Maximum supported query range is 50 years.")
+
+    try:
+        nak_info = get_nakshatra_info(req.nakshatra_id)
+        occurrences = find_nakshatra_occurrences(req.nakshatra_id, d_from, d_to)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Nakshatra calculation error: {str(e)}")
+
+    end_deg = (req.nakshatra_id * NAKSHATRA_SPAN_DEG) % 360.0
+    start_deg = (req.nakshatra_id - 1) * NAKSHATRA_SPAN_DEG
+
+    return JSONResponse(content={
+        "success": True,
+        "nakshatra": {
+            "index": req.nakshatra_id,
+            "name": nak_info["name"],
+            "ruler": nak_info["ruler"],
+            "span_start_deg": start_deg,
+            "span_end_deg": end_deg,
+        },
+        "query": {
+            "from_date": req.from_date,
+            "to_date": req.to_date,
+            "location_name": loc.name,
+            "timezone": "Asia/Kolkata",
+        },
+        "total_count": len(occurrences),
+        "occurrences": [occ.to_dict() for occ in occurrences],
+    })
+
+
+@app.post("/download/nakshatra-excel")
+@app.post("/api/nakshatra-calendar/export/excel")
+async def download_nakshatra_excel(req: NakshatraCalendarRequest):
+    """Exports Nakshatra Calendar results to an Excel workbook (.xlsx)."""
+    loc = get_location_by_preset_id(req.location_id)
+    if not loc:
+        raise HTTPException(status_code=400, detail=f"Invalid location ID: {req.location_id}")
+
+    d_from = datetime.strptime(req.from_date, "%Y-%m-%d").date()
+    d_to = datetime.strptime(req.to_date, "%Y-%m-%d").date()
+
+    if d_to < d_from:
+        raise HTTPException(status_code=400, detail="To Date must be on or after From Date.")
+
+    try:
+        nak_info = get_nakshatra_info(req.nakshatra_id)
+        occurrences = find_nakshatra_occurrences(req.nakshatra_id, d_from, d_to)
+        xlsx_bytes = export_nakshatra_calendar_to_excel(
+            occurrences=occurrences,
+            nakshatra_name=nak_info["name"],
+            from_date_str=req.from_date,
+            to_date_str=req.to_date,
+            location_name=loc.name,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Excel generation error: {str(e)}")
+
+    filename = f"Nakshatra_Calendar_{nak_info['name']}_{req.from_date}_to_{req.to_date}.xlsx"
+    return StreamingResponse(
+        io.BytesIO(xlsx_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/download/nakshatra-csv")
+@app.post("/api/nakshatra-calendar/export/csv")
+async def download_nakshatra_csv(req: NakshatraCalendarRequest):
+    """Exports Nakshatra Calendar results to a CSV file."""
+    d_from = datetime.strptime(req.from_date, "%Y-%m-%d").date()
+    d_to = datetime.strptime(req.to_date, "%Y-%m-%d").date()
+
+    if d_to < d_from:
+        raise HTTPException(status_code=400, detail="To Date must be on or after From Date.")
+
+    try:
+        nak_info = get_nakshatra_info(req.nakshatra_id)
+        occurrences = find_nakshatra_occurrences(req.nakshatra_id, d_from, d_to)
+        csv_content = export_nakshatra_calendar_to_csv(occurrences)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"CSV generation error: {str(e)}")
+
+    filename = f"Nakshatra_Calendar_{nak_info['name']}_{req.from_date}_to_{req.to_date}.csv"
+    return Response(
+        content=csv_content,
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 

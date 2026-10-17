@@ -59,8 +59,29 @@
         </div>
     </header>
 
+    <!-- ───── Main Navigation Tabs ───── -->
+    <nav class="app-nav" aria-label="Main Navigation">
+        <div class="nav-inner">
+            <button type="button" class="nav-tab active" id="tabBtnHora" data-tab="horaTab">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span>Hora &amp; Sukshma Hora</span>
+            </button>
+            <button type="button" class="nav-tab" id="tabBtnNakshatra" data-tab="nakshatraTab">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                </svg>
+                <span>Nakshatra Calendar</span>
+            </button>
+        </div>
+    </nav>
+
     <!-- ───── Main Container ───── -->
     <main class="main-content">
+        <!-- ───── TAB PANE 1: HORA CALCULATOR ───── -->
+        <div id="horaTab" class="tab-pane active">
         <!-- ───── Input Panel ───── -->
         <section class="card input-panel" id="inputPanel">
             <div class="card-header">
@@ -294,6 +315,265 @@
                 </div>
             </div>
         </details>
+        </div> <!-- End of #horaTab -->
+
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- ───── TAB PANE 2: NAKSHATRA CALENDAR ─────────────────────── -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <div id="nakshatraTab" class="tab-pane" style="display:none;">
+            <!-- ───── Nakshatra Input Panel ───── -->
+            <section class="card input-panel" id="nakshatraInputPanel">
+                <div class="card-header">
+                    <span class="card-tag">Phase 2: Sidereal Lunar Calendar</span>
+                    <h2 class="card-title">Nakshatra Occurrence Search</h2>
+                    <p class="card-desc">Find every continuous occurrence of any of the 27 Nakshatras across your chosen date range. Exact sub-second boundary transitions calculated via Swiss Ephemeris (Lahiri Sidereal Zodiac).</p>
+                </div>
+
+                <div class="input-grid nakshatra-input-grid">
+                    <!-- Nakshatra Dropdown -->
+                    <div class="input-group" id="nakshatraSelectGroup">
+                        <label for="nakshatraSelect">Select Nakshatra</label>
+                        <select id="nakshatraSelect" required>
+                            <option value="" disabled>Loading Nakshatras…</option>
+                        </select>
+                    </div>
+
+                    <!-- Location Dropdown -->
+                    <div class="input-group" id="nakshatraLocationGroup">
+                        <label for="nakshatraLocationSelect">Location Preset (IST Display)</label>
+                        <select id="nakshatraLocationSelect">
+                            <option value="" disabled>Loading locations…</option>
+                        </select>
+                    </div>
+
+                    <!-- From Date -->
+                    <div class="input-group" id="nakshatraFromDateGroup">
+                        <label for="nakshatraFromDate">From Date</label>
+                        <input type="date" id="nakshatraFromDate" required />
+                    </div>
+
+                    <!-- To Date -->
+                    <div class="input-group" id="nakshatraToDateGroup">
+                        <label for="nakshatraToDate">To Date</label>
+                        <input type="date" id="nakshatraToDate" required />
+                    </div>
+
+                    <!-- Search Button -->
+                    <div class="input-group input-group-btn">
+                        <label class="label-spacer">&nbsp;</label>
+                        <button id="findNakshatraBtn" class="btn-generate" type="button">
+                            <span class="btn-icon">🌙</span>
+                            <span class="btn-text">Find Nakshatra Dates</span>
+                            <span class="btn-spinner" style="display:none;"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick Range Shortcuts -->
+                <div class="quick-presets-row nakshatra-shortcuts-row">
+                    <div class="shortcuts-left">
+                        <span class="presets-label">Date Range Shortcuts:</span>
+                        <div class="preset-pills" id="nakshatraShortcuts">
+                            <button type="button" class="preset-pill active" data-nak-range="this_year">This Year (2026)</button>
+                            <button type="button" class="preset-pill" data-nak-range="prev_year">Previous Year (2025)</button>
+                            <button type="button" class="preset-pill" data-nak-range="next_year">Next Year (2027)</button>
+                            <button type="button" class="preset-pill" data-nak-range="this_month">This Month</button>
+                            <button type="button" class="preset-pill" data-nak-range="next_month">Next Month</button>
+                            <button type="button" class="preset-pill" data-nak-range="today">Today Only</button>
+                        </div>
+                    </div>
+
+                    <!-- Time Format Toggle -->
+                    <div class="time-format-wrap">
+                        <span class="presets-label">Time Format:</span>
+                        <div class="view-mode-toggle">
+                            <button type="button" class="btn-toggle active" id="btn12HourFormat" title="Display in 12-hour AM/PM">12-Hour</button>
+                            <button type="button" class="btn-toggle" id="btn24HourFormat" title="Display in 24-hour military format">24-Hour</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Error Messages Banner -->
+                <div id="nakshatraErrorBanner" class="error-banner" style="display:none;" role="alert"></div>
+            </section>
+
+            <!-- ───── Nakshatra Summary Metrics ───── -->
+            <section id="nakshatraSummarySection" class="summary-section" style="display:none;">
+                <div class="summary-cards-grid">
+                    <!-- Nakshatra Info Card -->
+                    <div class="summary-card">
+                        <div class="summary-card-header">
+                            <span class="card-icon">✨</span>
+                            <span class="summary-card-title">Nakshatra</span>
+                        </div>
+                        <div class="summary-card-body">
+                            <div class="summary-highlight" id="nakSummaryName">—</div>
+                            <div class="summary-sub" id="nakSummarySpan">—</div>
+                        </div>
+                    </div>
+
+                    <!-- Ruler Card -->
+                    <div class="summary-card">
+                        <div class="summary-card-header">
+                            <span class="card-icon">🪐</span>
+                            <span class="summary-card-title">Planetary Ruler</span>
+                        </div>
+                        <div class="summary-card-body">
+                            <div class="day-ruler-badge" id="nakSummaryRulerBadge">
+                                <span class="day-ruler-dot"></span>
+                                <span class="day-ruler-name" id="nakSummaryRuler">—</span>
+                            </div>
+                            <div class="summary-sub">Chaldean / Vimshottari Ruler</div>
+                        </div>
+                    </div>
+
+                    <!-- Occurrences Count Card -->
+                    <div class="summary-card">
+                        <div class="summary-card-header">
+                            <span class="card-icon">🔢</span>
+                            <span class="summary-card-title">Occurrences Found</span>
+                        </div>
+                        <div class="summary-card-body">
+                            <div class="summary-highlight" id="nakSummaryCount">0</div>
+                            <div class="summary-sub" id="nakSummaryRange">—</div>
+                        </div>
+                    </div>
+
+                    <!-- Ephemeris & Timezone Card -->
+                    <div class="summary-card">
+                        <div class="summary-card-header">
+                            <span class="card-icon">🌐</span>
+                            <span class="summary-card-title">Display Timezone</span>
+                        </div>
+                        <div class="summary-card-body">
+                            <div class="summary-highlight" style="font-size:1.05rem;">Indian Standard Time (IST)</div>
+                            <div class="summary-sub">UTC+05:30 &middot; Lahiri Sidereal Zodiac</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ───── Nakshatra Results Section ───── -->
+            <section id="nakshatraResultsSection" class="table-section card" style="display:none;">
+                <div class="table-header-bar">
+                    <div class="table-title-group">
+                        <h3 class="table-title" id="nakTableTitle">Occurrences Schedule</h3>
+                        <span class="table-badge" id="nakRowCountBadge">0 Occurrences</span>
+                    </div>
+
+                    <div class="toolbar-actions">
+                        <!-- View Toggle: Table View vs Calendar View -->
+                        <div class="view-mode-toggle">
+                            <button type="button" class="btn-toggle active" id="btnTableView" title="Authoritative Chronological Table">Table View</button>
+                            <button type="button" class="btn-toggle" id="btnCalendarView" title="Visual Calendar Highlights">Calendar View</button>
+                        </div>
+
+                        <!-- Export Buttons -->
+                        <div class="export-buttons">
+                            <button id="downloadNakshatraExcelBtn" class="btn-action btn-excel" type="button" title="Download Excel workbook (.xlsx)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
+                                    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                                    <polyline points="14 2 14 8 20 8" />
+                                    <line x1="16" y1="13" x2="8" y2="13" />
+                                    <line x1="16" y1="17" x2="8" y2="17" />
+                                    <polyline points="10 9 9 9 8 9" />
+                                </svg>
+                                <span>Download Excel</span>
+                            </button>
+
+                            <button id="downloadNakshatraCsvBtn" class="btn-action btn-csv" type="button" title="Download CSV file (.csv)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
+                                    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                                    <polyline points="14 2 14 8 20 8" />
+                                    <line x1="16" y1="13" x2="8" y2="13" />
+                                    <line x1="16" y1="17" x2="8" y2="17" />
+                                    <polyline points="10 9 9 9 8 9" />
+                                </svg>
+                                <span>Download CSV</span>
+                            </button>
+
+                            <button id="printNakshatraBtn" class="btn-action btn-print" type="button" title="Print results table">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon-svg">
+                                    <polyline points="6 9 6 2 18 2 18 9" />
+                                    <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
+                                    <rect x="6" y="14" width="12" height="8" />
+                                </svg>
+                                <span>Print</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Table View Container -->
+                <div id="nakTableViewContainer">
+                    <div class="table-wrapper nakshatra-table-wrapper" id="nakshatraTableWrapper">
+                        <!-- Table rendered dynamically -->
+                    </div>
+
+                    <!-- Pagination Controls -->
+                    <div class="pagination-bar" id="nakPaginationBar">
+                        <div class="pagination-info" id="nakPaginationInfo">Showing 0 to 0 of 0 occurrences</div>
+                        <div class="pagination-controls">
+                            <div class="page-size-select-wrap">
+                                <label for="nakPageSizeSelect">Rows per page:</label>
+                                <select id="nakPageSizeSelect">
+                                    <option value="10">10</option>
+                                    <option value="25" selected>25</option>
+                                    <option value="50">50</option>
+                                    <option value="100">100</option>
+                                    <option value="all">All</option>
+                                </select>
+                            </div>
+                            <div class="page-nav-btns">
+                                <button type="button" class="btn-page" id="nakPrevPageBtn" disabled>&larr; Prev</button>
+                                <span class="page-number-display" id="nakPageNumDisplay">Page 1 of 1</span>
+                                <button type="button" class="btn-page" id="nakNextPageBtn" disabled>Next &rarr;</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visual Calendar View Container -->
+                <div id="nakCalendarViewContainer" style="display:none;">
+                    <div class="calendar-legend-bar">
+                        <span class="legend-item"><span class="cal-legend-swatch swatch-full"></span> Active Full Day</span>
+                        <span class="legend-item"><span class="cal-legend-swatch swatch-partial"></span> Active Partial Day (Starts or Concludes)</span>
+                        <span class="legend-hint">Hover or tap on any active day for exact transition times. Authoritative table above remains exact.</span>
+                    </div>
+                    <div class="calendar-months-grid" id="nakCalendarMonthsGrid">
+                        <!-- Monthly cards rendered here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ───── Nakshatra Astronomical Reference Accordion ───── -->
+            <details class="ref-accordion card">
+                <summary class="ref-summary">
+                    <span class="ref-summary-title">📖 Nakshatra System &amp; Swiss Ephemeris Astronomical Rules</span>
+                    <span class="ref-toggle-icon">▾</span>
+                </summary>
+                <div class="ref-content">
+                    <div class="ref-grid">
+                        <div class="ref-col">
+                            <h4>1. 27 Equal Sidereal Divisions</h4>
+                            <p>The 360° ecliptic is divided into exactly 27 Nakshatras, each spanning 13° 20′ (13.333333°). Numbering starts from 0° Aries at Ashwini and ends at 360° Pisces at Revati under the Lahiri / Chitrapaksha sidereal ayanamsha.</p>
+                        </div>
+                        <div class="ref-col">
+                            <h4>2. Continuous Multi-Day Spans</h4>
+                            <p>Because the Moon spends ~19 to ~27 hours traversing each Nakshatra, an occurrence typically begins on one calendar day and concludes on the next calendar day. Every occurrence is presented as a single continuous chronological event without artificial day splits.</p>
+                        </div>
+                        <div class="ref-col">
+                            <h4>3. Complete Overlap Interval Matching</h4>
+                            <p>If an occurrence began before the requested start date but remained active into it, or begins within the range and completes after the end date, the full occurrence is included with its true, untruncated astronomical start and end times.</p>
+                        </div>
+                        <div class="ref-col">
+                            <h4>4. High Precision Root-Finding</h4>
+                            <p>Transition times are refined using bisection root-finding with Swiss Ephemeris geocentric lunar coordinates down to sub-second precision, guaranteeing exact alignment across all 27 boundaries and year transitions.</p>
+                        </div>
+                    </div>
+                </div>
+            </details>
+        </div> <!-- End of #nakshatraTab -->
     </main>
 
     <!-- ───── Footer ───── -->
