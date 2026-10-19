@@ -27,6 +27,7 @@ share/python-wheels/
 MANIFEST
 
 # Virtual environments
+.venv/
 venv/
 env/
 ENV/
@@ -46,3 +47,17 @@ tests/scratch/*
 *.swo
 .DS_Store
 Thumbs.db
+
+# Local secrets, credentials, deployment state and databases
+.env
+.env.*
+!.env.example
+!.env.template
+.vercel/
+*.pem
+*.key
+*.p12
+*.pfx
+*.db
+*.sqlite
+*.sqlite3

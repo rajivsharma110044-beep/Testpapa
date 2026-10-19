@@ -4,6 +4,22 @@
    smooth micro-interactions, sticky freeze panes, and print styles.
    ═══════════════════════════════════════════════════════════════════ */
 
+/* Phase 3 uses the existing controls and tokens; table rules are scoped. */
+.sub-sub-wrapper { max-height: 70vh; overflow: auto; }
+.sub-sub-table { width: 100%; min-width: 540px; border-collapse: separate; border-spacing: 0; font-size: 0.85rem; }
+.sub-sub-table th, .sub-sub-table td { padding: 12px 10px 22px; border-right: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); text-align: center; white-space: nowrap; }
+.sub-sub-table th { position: sticky; top: 0; z-index: 1; padding-bottom: 12px; background: var(--table-header-bg); color: var(--table-header-text); }
+.sub-sub-table td { background: var(--color-surface); }
+.sub-sub-table td:nth-child(n+4) { font-variant-numeric: tabular-nums; }
+.sub-sub-note { padding: 8px 18px; color: var(--color-text-muted); font-size: 0.8rem; }
+#subSubHoraTab .action-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 600px) {
+    .app-nav .nav-inner { gap: 2px; }
+    .app-nav .nav-tab { flex: 1 1 0; min-width: 0; padding: 12px 6px; gap: 5px; font-size: 0.78rem; }
+    .app-nav .nav-tab .tab-icon { flex-shrink: 0; width: 16px; height: 16px; }
+}
+
 /* ─── Design Tokens ─────────────────────────────────────────────── */
 :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;

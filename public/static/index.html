@@ -75,6 +75,13 @@
                 </svg>
                 <span>Nakshatra Calendar</span>
             </button>
+            <button type="button" class="nav-tab" id="tabBtnSubSub" data-tab="subSubHoraTab">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 6v6l4 2M6 12h2M12 16v2" />
+                </svg>
+                <span>Sub-Sub Hora</span>
+            </button>
         </div>
     </nav>
 
@@ -320,6 +327,24 @@
         <!-- ═══════════════════════════════════════════════════════════ -->
         <!-- ───── TAB PANE 2: NAKSHATRA CALENDAR ─────────────────────── -->
         <!-- ═══════════════════════════════════════════════════════════ -->
+        <div id="subSubHoraTab" class="tab-pane" style="display:none;">
+            <div id="subSubInputHost"></div>
+            <section id="subSubResults" class="table-section card" style="display:none;" aria-label="Sub-Sub Hora results">
+                <div class="table-header-bar">
+                    <div class="table-title-group">
+                        <h3 class="table-title">Sub-Sub Hora</h3>
+                        <span class="table-badge" id="subSubCount"></span>
+                    </div>
+                    <div class="action-buttons">
+                        <button type="button" class="btn-action btn-excel" id="subSubExcel">Download Excel</button>
+                        <button type="button" class="btn-action btn-pdf" id="subSubPdf">Download PDF</button>
+                    </div>
+                </div>
+                <p class="sub-sub-note">IST · Times rounded to the nearest second. Overlapping periods retain their full boundaries. Rows leave space for handwritten observations.</p>
+                <div class="table-wrapper sub-sub-wrapper" id="subSubTableWrapper" tabindex="0" aria-label="Scrollable Sub-Sub Hora table"></div>
+            </section>
+        </div>
+
         <div id="nakshatraTab" class="tab-pane" style="display:none;">
             <!-- ───── Nakshatra Input Panel ───── -->
             <section class="card input-panel" id="nakshatraInputPanel">

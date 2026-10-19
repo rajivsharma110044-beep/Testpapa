@@ -120,3 +120,14 @@ def calculate_sukshma_horas(
         )
 
     return subdivisions
+
+
+def calculate_sub_sub_horas(
+    sub_hora_start: datetime, sub_hora_end: datetime, sub_hora_planet: str
+) -> List[SukshmaHora]:
+    """Split an exact parent Sub-Hora using the existing seven-part engine.
+
+    Datetimes retain the application's microsecond precision. No whole-second
+    formatting occurs here; the final child is anchored to its parent's end.
+    """
+    return calculate_sukshma_horas(sub_hora_start, sub_hora_end, sub_hora_planet)

@@ -32,6 +32,43 @@ http://127.0.0.1:8000
 
 ---
 
+## Sub-Sub Hora tab (Phase 3)
+
+Run `python web_app.py` and open `http://127.0.0.1:8000/#sub-sub-hora`.
+Choose Date, Location, FROM and TO, then **Generate Sub-Sub Hora**. The
+existing controls, four location presets, quick presets and theme are reused.
+The original Hora and Nakshatra tabs retain their own inputs and results.
+
+Each existing Sub-Hora is divided into seven parts, starting with its own
+ruler: 49 Sub-Sub Horas per complete Main Hora. Calculations retain the
+original engine's microsecond precision. Display times use nearest-second
+rounding consistently across the preview, Excel and PDF. Rows are filtered
+by actual overlap with the requested interval; the first and last rows retain
+their complete planetary boundaries. Ranges such as 22:00 to 02:00 cross
+midnight automatically. Hover over either time in the preview to see its date.
+
+Use **Download Excel** or **Download PDF** after generating. Both export the
+last generated query, with identical five-column data, thin borders, blank
+writing space below each row's text, and repeated headings on A4 portrait
+pages. Additional pages are used instead of shrinking a complete Hora onto
+one page. Exact boundaries take precedence over whole-minute writing boxes.
+
+Implementation files: `hora_calculator/sukshma_hora.py` (shared subdivision
+wrapper), `hora_calculator/sub_sub_hora.py` (shared rows and display rounding),
+`hora_calculator/sub_sub_exporter.py` (Excel/PDF), `web_app.py` (new endpoints),
+`index.html`, `app.js`, `style.css` (new tab, synchronized into `static/`,
+`public/`, `public/static/`), `tests/test_sub_sub_hora.py`, `requirements.txt`
+(Windows timezone data), `requirements-dev.txt`, and this README.
+
+Validation: `python -m pip install -r requirements-dev.txt`, then
+`python -m unittest discover -s tests -v`.
+
+The original solar engine independently solves sunrise from the previous
+sunset and from local midnight. At the join between two Vedic days, these
+parent timestamps can differ by about 40 microseconds. Phase 3 deliberately
+preserves those existing parent timestamps; all seven children cover each
+individual parent exactly and displayed second-level boundaries agree.
+
 ## Quick Start Guide (Beginner Friendly)
 
 ### 1. Open the Project in VS Code

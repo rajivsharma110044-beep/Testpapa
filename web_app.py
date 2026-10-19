@@ -55,6 +55,8 @@ from hora_calculator.nakshatra_calendar import (
     NAKSHATRA_SPAN_DEG,
 )
 from hora_calculator.excel_exporter import export_to_excel
+from hora_calculator.sub_sub_hora import sub_sub_hora_rows
+from hora_calculator.sub_sub_exporter import export_sub_sub_excel, export_sub_sub_pdf
 from hora_calculator.config import LOCATION_PRESETS, WEEKDAY_RULERS, PLANET_CHALDEAN_ORDER, NAKSHATRAS
 
 # Initialize Swiss Ephemeris once at startup
@@ -410,6 +412,40 @@ async def download_pdf(req: CalculationRequest):
         io.BytesIO(pdf_bytes),
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+def _run_sub_sub_calculation(req: CalculationRequest):
+    # Reuse the original engine and its unrounded parent intervals.
+    loc, start_dt, end_dt, horas, _ = _run_calculation(req)
+    return sub_sub_hora_rows(horas, start_dt, end_dt)
+
+
+@app.post("/sub-sub-hora")
+@app.post("/api/sub-sub-hora")
+async def calculate_sub_sub_hora(req: CalculationRequest):
+    return {"success": True, "timezone": "Asia/Kolkata",
+            "rows": _run_sub_sub_calculation(req)}
+
+
+@app.post("/download/sub-sub-excel")
+@app.post("/api/download/sub-sub-excel")
+async def download_sub_sub_excel(req: CalculationRequest):
+    content = export_sub_sub_excel(_run_sub_sub_calculation(req))
+    return StreamingResponse(
+        io.BytesIO(content),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="Sub_Sub_Hora_{req.date_str}.xlsx"'},
+    )
+
+
+@app.post("/download/sub-sub-pdf")
+@app.post("/api/download/sub-sub-pdf")
+async def download_sub_sub_pdf(req: CalculationRequest):
+    content = export_sub_sub_pdf(_run_sub_sub_calculation(req))
+    return StreamingResponse(
+        io.BytesIO(content), media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="Sub_Sub_Hora_{req.date_str}.pdf"'},
     )
 
 

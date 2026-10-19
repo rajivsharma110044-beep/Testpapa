@@ -115,6 +115,31 @@
     let lastNakshatraParams = null;
     let isNakCalculating = false;
 
+    // Clone the existing input panel so its markup and design stay identical.
+    const subSubPane = document.getElementById("subSubHoraTab");
+    const subSubTabBtn = document.getElementById("tabBtnSubSub");
+    const subSubPanel = document.getElementById("inputPanel").cloneNode(true);
+    subSubPanel.querySelectorAll("[id], [for]").forEach((element) => {
+        if (element.id) element.id = "subSub_" + element.id;
+        if (element.htmlFor) element.htmlFor = "subSub_" + element.htmlFor;
+    });
+    subSubPanel.id = "subSubInputPanel";
+    subSubPanel.querySelectorAll("[data-preset]").forEach((element) => {
+        element.dataset.subSubPreset = element.dataset.preset;
+        delete element.dataset.preset;
+    });
+    document.getElementById("subSubInputHost").appendChild(subSubPanel);
+    const subSubControls = {
+        date: document.getElementById("subSub_dateInput"),
+        location: document.getElementById("subSub_locationSelect"),
+        from: document.getElementById("subSub_fromTimeInput"),
+        to: document.getElementById("subSub_toTimeInput"),
+        error: showSubSubError,
+    };
+    const subSubGenerate = document.getElementById("subSub_generateBtn");
+    subSubGenerate.querySelector(".btn-text").textContent = "Generate Sub-Sub Hora";
+    let lastSubSubParams = null;
+
     // ─── Initialisation ─────────────────────────────────────────
     function init() {
         initTheme();
@@ -123,6 +148,7 @@
 
         // Phase 1 Setup
         setDefaultDate();
+        subSubControls.date.value = dateInput.value;
         loadLocations();
 
         // Phase 2 Setup
@@ -136,6 +162,25 @@
         // Tab switching
         tabBtnHora.addEventListener("click", () => switchTab("horaTab"));
         tabBtnNakshatra.addEventListener("click", () => switchTab("nakshatraTab"));
+        subSubTabBtn.addEventListener("click", () => switchTab("subSubHoraTab"));
+        document.getElementById("subSub_btnToday").addEventListener("click", () => {
+            subSubControls.date.value = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+        });
+        subSubPanel.querySelectorAll("[data-sub-sub-preset]").forEach((pill) => {
+            pill.addEventListener("click", () => handleQuickPreset(pill.dataset.subSubPreset, subSubControls));
+        });
+        subSubGenerate.addEventListener("click", handleSubSubGenerate);
+        for (const format of ["excel", "pdf"]) {
+            document.getElementById(format === "excel" ? "subSubExcel" : "subSubPdf").addEventListener("click", () => {
+                handleDownload(format, {
+                    params: lastSubSubParams,
+                    button: document.getElementById(format === "excel" ? "subSubExcel" : "subSubPdf"),
+                    endpoint: `/api/download/sub-sub-${format}`,
+                    filename: "Sub_Sub_Hora",
+                    error: showSubSubError,
+                });
+            });
+        }
 
         // Phase 1 Listeners
         btnToday.addEventListener("click", setDefaultDate);
@@ -200,6 +245,17 @@
 
     // ─── Tab Switching ──────────────────────────────────────────
     function switchTab(tabId) {
+        const isSubSub = tabId === "subSubHoraTab";
+        subSubTabBtn.classList.toggle("active", isSubSub);
+        subSubPane.style.display = isSubSub ? "block" : "none";
+        if (isSubSub) {
+            tabBtnHora.classList.remove("active");
+            tabBtnNakshatra.classList.remove("active");
+            horaTab.style.display = "none";
+            nakshatraTab.style.display = "none";
+            history.replaceState(null, null, "#sub-sub-hora");
+            return;
+        }
         if (tabId === "nakshatraTab") {
             tabBtnNakshatra.classList.add("active");
             tabBtnHora.classList.remove("active");
@@ -220,7 +276,9 @@
     }
 
     function initTabs() {
-        if (window.location.hash === "#nakshatra") {
+        if (window.location.hash === "#sub-sub-hora") {
+            switchTab("subSubHoraTab");
+        } else if (window.location.hash === "#nakshatra") {
             switchTab("nakshatraTab");
         } else {
             switchTab("horaTab");
@@ -298,11 +356,14 @@
                 opt2.value = loc.id;
                 opt2.textContent = `${loc.name} (${loc.latitude.toFixed(2)}° N, ${loc.longitude.toFixed(2)}° E)`;
                 nakshatraLocationSelect.appendChild(opt2);
+                subSubControls.location.appendChild(opt1.cloneNode(true));
             });
 
             if (data.locations.length > 0) {
                 locationSelect.value = data.locations[0].id;
                 nakshatraLocationSelect.value = data.locations[0].id;
+                subSubControls.location.querySelector('option[value=""]').remove();
+                subSubControls.location.value = data.locations[0].id;
             }
         } catch (err) {
             showError("Could not load locations: " + err.message);
@@ -310,33 +371,37 @@
     }
 
     // ─── Phase 1: Quick Presets Handler ─────────────────────────
-    async function handleQuickPreset(preset) {
-        hideError();
-        document.querySelectorAll(".preset-pill[data-preset]").forEach((p) => {
-            p.classList.toggle("active", p.dataset.preset === preset);
+    async function handleQuickPreset(preset, controls = null) {
+        const fromInput = controls ? controls.from : fromTimeInput;
+        const toInput = controls ? controls.to : toTimeInput;
+        const reportError = controls ? controls.error : showError;
+        if (controls) reportError(""); else hideError();
+        const pills = controls ? subSubPanel.querySelectorAll("[data-sub-sub-preset]") : document.querySelectorAll(".preset-pill[data-preset]");
+        pills.forEach((p) => {
+            p.classList.toggle("active", (controls ? p.dataset.subSubPreset : p.dataset.preset) === preset);
         });
 
-        const dateVal = dateInput.value;
-        const locVal = locationSelect.value;
+        const dateVal = controls ? controls.date.value : dateInput.value;
+        const locVal = controls ? controls.location.value : locationSelect.value;
 
         if (preset === "morning") {
-            fromTimeInput.value = "08:00";
-            toTimeInput.value = "12:00";
+            fromInput.value = "08:00";
+            toInput.value = "12:00";
             return;
         }
         if (preset === "afternoon") {
-            fromTimeInput.value = "12:00";
-            toTimeInput.value = "16:00";
+            fromInput.value = "12:00";
+            toInput.value = "16:00";
             return;
         }
         if (preset === "evening") {
-            fromTimeInput.value = "16:00";
-            toTimeInput.value = "20:00";
+            fromInput.value = "16:00";
+            toInput.value = "20:00";
             return;
         }
 
         if (!dateVal || !locVal) {
-            showError("Please ensure both Date and Location are selected.");
+            reportError("Please ensure both Date and Location are selected.");
             return;
         }
 
@@ -346,17 +411,17 @@
             const solar = await res.json();
 
             if (preset === "full_day") {
-                fromTimeInput.value = solar.sunrise;
-                toTimeInput.value = solar.next_sunrise;
+                fromInput.value = solar.sunrise;
+                toInput.value = solar.next_sunrise;
             } else if (preset === "dina") {
-                fromTimeInput.value = solar.sunrise;
-                toTimeInput.value = solar.sunset;
+                fromInput.value = solar.sunrise;
+                toInput.value = solar.sunset;
             } else if (preset === "ratri") {
-                fromTimeInput.value = solar.sunset;
-                toTimeInput.value = solar.next_sunrise;
+                fromInput.value = solar.sunset;
+                toInput.value = solar.next_sunrise;
             }
         } catch (err) {
-            showError("Could not calculate solar times: " + err.message);
+            reportError("Could not calculate solar times: " + err.message);
         }
     }
 
@@ -554,22 +619,24 @@
     }
 
     // ─── Phase 1: Download Handler ──────────────────────────────
-    async function handleDownload(format) {
-        if (!lastCalculationParams) {
-            showError("Please generate a table first.");
+    async function handleDownload(format, options = {}) {
+        const params = options.params === undefined ? lastCalculationParams : options.params;
+        const reportError = options.error || showError;
+        if (!params) {
+            reportError("Please generate a table first.");
             return;
         }
 
-        const btn = format === "excel" ? downloadExcelBtn : downloadPdfBtn;
+        const btn = options.button || (format === "excel" ? downloadExcelBtn : downloadPdfBtn);
         btn.disabled = true;
         const originalHtml = btn.innerHTML;
         btn.innerHTML = `<span class="btn-spinner" style="border-color:currentColor;border-top-color:transparent;"></span> Generating…`;
 
         try {
-            const res = await fetch(`/api/download/${format}`, {
+            const res = await fetch(options.endpoint || `/api/download/${format}`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(lastCalculationParams),
+                body: JSON.stringify(params),
             });
 
             if (!res.ok) {
@@ -579,7 +646,7 @@
 
             const blob = await res.blob();
             const ext = format === "excel" ? "xlsx" : "pdf";
-            const filename = `Hora_Table_${lastCalculationParams.date_str}.${ext}`;
+            const filename = `${options.filename || "Hora_Table"}_${params.date_str}.${ext}`;
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
@@ -589,10 +656,67 @@
             a.remove();
             window.URL.revokeObjectURL(url);
         } catch (err) {
-            showError(err.message);
+            reportError(err.message);
         } finally {
             btn.disabled = false;
             btn.innerHTML = originalHtml;
+        }
+    }
+
+    function showSubSubError(message) {
+        const banner = document.getElementById("subSub_errorBanner");
+        banner.textContent = message;
+        banner.style.display = message ? "block" : "none";
+    }
+
+    async function handleSubSubGenerate() {
+        if (subSubGenerate.disabled) return;
+        showSubSubError("");
+        if (![subSubControls.date, subSubControls.location, subSubControls.from, subSubControls.to].every(input => input.reportValidity() && input.value)) {
+            showSubSubError("Please select a date, location, FROM and TO time.");
+            return;
+        }
+        const params = {
+            date_str: subSubControls.date.value, location_id: subSubControls.location.value,
+            from_time: subSubControls.from.value, to_time: subSubControls.to.value,
+        };
+        subSubGenerate.disabled = true;
+        subSubGenerate.querySelector(".btn-spinner").style.display = "inline-block";
+        try {
+            const response = await fetch("/api/sub-sub-hora", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(params),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Could not generate Sub-Sub Horas.");
+            lastSubSubParams = params;
+            const table = document.createElement("table");
+            table.className = "sub-sub-table";
+            const header = table.createTHead().insertRow();
+            ["Main Hora", "Sub-Hora", "Sub-Sub Hora", "Start Time", "End Time"].forEach(label => {
+                const th = document.createElement("th");
+                th.scope = "col";
+                th.textContent = label;
+                header.appendChild(th);
+            });
+            const body = table.createTBody();
+            for (const row of data.rows) {
+                const tr = body.insertRow();
+                ["main_hora", "sub_hora", "sub_sub_hora", "start_time", "end_time"].forEach((key, index) => {
+                    const cell = tr.insertCell();
+                    cell.textContent = row[key];
+                    if (index === 0) cell.style.backgroundColor = `var(--fill-${row.main_hora})`;
+                    if (index === 3) cell.title = `${row.start_date} IST`;
+                    if (index === 4) cell.title = `${row.end_date} IST`;
+                });
+            }
+            document.getElementById("subSubTableWrapper").replaceChildren(table);
+            document.getElementById("subSubCount").textContent = `${data.rows.length} Sub-Sub Horas`;
+            document.getElementById("subSubResults").style.display = "block";
+        } catch (error) {
+            showSubSubError(error.message);
+        } finally {
+            subSubGenerate.disabled = false;
+            subSubGenerate.querySelector(".btn-spinner").style.display = "none";
         }
     }
 
