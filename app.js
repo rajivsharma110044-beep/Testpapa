@@ -139,6 +139,10 @@
     const subSubGenerate = document.getElementById("subSub_generateBtn");
     subSubGenerate.querySelector(".btn-text").textContent = "Generate Sub-Sub Hora";
     let lastSubSubParams = null;
+    const d2Feature = window.D2.createFeature({
+        inputPanel: document.getElementById("inputPanel"),
+        quickPreset: handleQuickPreset,
+    });
 
     // ─── Initialisation ─────────────────────────────────────────
     function init() {
@@ -149,6 +153,7 @@
         // Phase 1 Setup
         setDefaultDate();
         subSubControls.date.value = dateInput.value;
+        d2Feature.setDate(dateInput.value);
         loadLocations();
 
         // Phase 2 Setup
@@ -163,6 +168,7 @@
         tabBtnHora.addEventListener("click", () => switchTab("horaTab"));
         tabBtnNakshatra.addEventListener("click", () => switchTab("nakshatraTab"));
         subSubTabBtn.addEventListener("click", () => switchTab("subSubHoraTab"));
+        document.getElementById("tabBtnD2").addEventListener("click", () => switchTab("d2Tab"));
         document.getElementById("subSub_btnToday").addEventListener("click", () => {
             subSubControls.date.value = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
         });
@@ -245,6 +251,16 @@
 
     // ─── Tab Switching ──────────────────────────────────────────
     function switchTab(tabId) {
+        const isD2 = tabId === "d2Tab";
+        document.getElementById("tabBtnD2").classList.toggle("active", isD2);
+        document.getElementById("d2Tab").style.display = isD2 ? "block" : "none";
+        if (!isD2) d2Feature.pause();
+        if (isD2) {
+            [tabBtnHora, tabBtnNakshatra, subSubTabBtn].forEach(button => button.classList.remove("active"));
+            [horaTab, nakshatraTab, subSubPane].forEach(pane => { pane.style.display = "none"; });
+            history.replaceState(null, null, "#d2");
+            return;
+        }
         const isSubSub = tabId === "subSubHoraTab";
         subSubTabBtn.classList.toggle("active", isSubSub);
         subSubPane.style.display = isSubSub ? "block" : "none";
@@ -276,7 +292,9 @@
     }
 
     function initTabs() {
-        if (window.location.hash === "#sub-sub-hora") {
+        if (window.location.hash === "#d2") {
+            switchTab("d2Tab");
+        } else if (window.location.hash === "#sub-sub-hora") {
             switchTab("subSubHoraTab");
         } else if (window.location.hash === "#nakshatra") {
             switchTab("nakshatraTab");
@@ -343,6 +361,7 @@
             const data = await res.json();
 
             // Populate Phase 1 Hora location select
+            d2Feature.setLocations(data.locations);
             locationSelect.innerHTML = "";
             nakshatraLocationSelect.innerHTML = "";
 
@@ -376,7 +395,7 @@
         const toInput = controls ? controls.to : toTimeInput;
         const reportError = controls ? controls.error : showError;
         if (controls) reportError(""); else hideError();
-        const pills = controls ? subSubPanel.querySelectorAll("[data-sub-sub-preset]") : document.querySelectorAll(".preset-pill[data-preset]");
+        const pills = controls ? (controls.panel || subSubPanel).querySelectorAll("[data-sub-sub-preset]") : document.querySelectorAll(".preset-pill[data-preset]");
         pills.forEach((p) => {
             p.classList.toggle("active", (controls ? p.dataset.subSubPreset : p.dataset.preset) === preset);
         });

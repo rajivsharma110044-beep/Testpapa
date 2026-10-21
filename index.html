@@ -82,6 +82,10 @@
                 </svg>
                 <span>Sub-Sub Hora</span>
             </button>
+            <button type="button" class="nav-tab" id="tabBtnD2" data-tab="d2Tab">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2h20v20H2zM2 2l20 20M22 2L2 22M12 2l10 10-10 10L2 12z" /></svg>
+                <span>D2 Chart &amp; Simulation</span>
+            </button>
         </div>
     </nav>
 
@@ -327,6 +331,73 @@
         <!-- ═══════════════════════════════════════════════════════════ -->
         <!-- ───── TAB PANE 2: NAKSHATRA CALENDAR ─────────────────────── -->
         <!-- ═══════════════════════════════════════════════════════════ -->
+        <div id="d2Tab" class="tab-pane" style="display:none;">
+            <div id="d2InputHost"></div>
+            <section class="card d2-intro">
+                <div><span class="card-tag">Classical Parashari · Lahiri sidereal</span><h2 class="card-title">D2 Chart &amp; Simulation</h2>
+                <p>Explore the sky at each planetary Hora start, or choose an exact instant within your range. All dates and times are in IST.</p></div>
+                <div class="d2-segments" role="group" aria-label="D2 view">
+                    <button type="button" class="active" id="d2BatchMode" aria-pressed="true">Hora-Wise D2 Charts</button>
+                    <button type="button" id="d2SimMode" aria-pressed="false">Live Time Simulation</button>
+                </div>
+            </section>
+            <section class="card d2-transition-actions" aria-label="D2 Planetary Transitions">
+                <div><h3>D2 Planetary Transitions</h3><p class="d2-note">Find when and why a D2 sign or the Ascendant changes throughout the selected interval.</p></div>
+                <button type="button" id="d2FindChanges" class="btn-generate">Find Exact D2 Changes</button>
+                <span id="d2TransitionStatus" role="status" aria-live="polite"></span>
+            </section>
+            <p id="d2Empty" class="d2-empty">Choose your date, location and time range, then generate D2 charts to begin.</p>
+            <div id="d2Results" hidden>
+                <p id="d2QuerySummary" class="d2-note"></p>
+                <div id="d2Batch"><div id="d2Grid" class="d2-grid"></div>
+                    <section id="d2TransitionTimeline" class="card d2-transition-timeline" hidden>
+                        <div class="d2-transition-heading"><h3>Exact D2 Transition Timeline</h3><label>Show<select id="d2TransitionFilter"><option value="all">All transitions</option><option value="ascendant_change">Ascendant only</option><option value="planet_sign_change">Planetary D2 sign changes only</option></select></label></div>
+                        <p id="d2TransitionSummary" class="d2-note"></p>
+                        <div id="d2TransitionTable" class="d2-table-wrap"></div>
+                        <p class="d2-note">Click a transition for charts calculated one second before and after it. Card ownership uses [Hora start, Hora end); the final selected endpoint is included in the last overlapping card. Active Hora uses the event timestamp.</p>
+                        <p id="d2TransitionPrecision" class="d2-note"></p>
+                    </section>
+                </div>
+                <section id="d2Simulation" class="card d2-simulation" hidden>
+                    <div class="d2-sim-heading"><div><span class="card-tag">Simulated instant · IST</span><h3 id="d2Instant"></h3></div><span id="d2Status" role="status" aria-live="polite"></span></div>
+                    <div id="d2SimMeta" class="d2-sim-meta"></div>
+                    <div id="d2LargeChart" class="d2-large-chart"></div>
+                    <div class="d2-timeline">
+                        <label for="d2Slider">Simulation time</label>
+                        <input type="range" id="d2Slider" min="0" max="1" step="60000" value="0" />
+                        <div id="d2Markers" class="d2-markers" aria-label="Planetary Hora starts"></div>
+                        <div id="d2TransitionMarkers" class="d2-transition-markers" aria-label="D2 transition markers"></div>
+                        <div id="d2TransitionMarkerLegend" class="d2-note" hidden><span class="d2-asc-key">◆ Ascendant</span> <span class="d2-planet-key">● Planetary D2 sign</span></div>
+                        <div class="d2-range-labels"><span id="d2RangeStart"></span><span id="d2RangeEnd"></span></div>
+                        <p id="d2Target" class="d2-note"></p>
+                    </div>
+                    <div class="d2-playback" role="group" aria-label="Simulation playback">
+                        <button type="button" id="d2PreviousHora">Previous Hora</button><button type="button" id="d2PreviousMinute">−1 minute</button>
+                        <button type="button" id="d2Play" class="d2-primary">Play</button><button type="button" id="d2Pause">Pause</button>
+                        <button type="button" id="d2Reset">Reset</button><button type="button" id="d2NextMinute">+1 minute</button><button type="button" id="d2NextHora">Next Hora</button>
+                        <button type="button" id="d2PreviousChange" disabled>Previous D2 Change</button><button type="button" id="d2NextChange" disabled>Next D2 Change</button>
+                    </div>
+                    <p id="d2SelectedTransition" class="d2-selected-transition" hidden></p>
+                    <div class="d2-options">
+                        <label>Playback speed<select id="d2Speed"><option value="1">1×</option><option value="5">5×</option><option value="10">10×</option><option value="30">30×</option></select></label>
+                        <label>Slider precision<select id="d2Precision"><option value="60000">1 minute</option><option value="10000">10 seconds</option><option value="1000">1 second</option></select></label>
+                        <label>Exact date &amp; time (IST)<input type="datetime-local" id="d2TypedTime" step="1" /></label>
+                        <label class="d2-highlight-option"><input type="checkbox" id="d2Highlight" checked /> Highlight placement changes</label>
+                    </div>
+                    <p class="d2-note">1× advances 1 simulated minute per real second. Playback waits for each calculated chart. Cancer and Leo placements can remain unchanged across many instants.</p>
+                    <details class="d2-positions"><summary>Planetary Positions</summary><div id="d2Positions" class="d2-table-wrap"></div></details>
+                </section>
+                <p class="d2-note">Classical Parashari D2 · Lahiri / Chitrapaksha · Geocentric planets · Mean Rahu; Ketu exactly 180° opposite. Sign numbers are 1–12; houses advance anticlockwise from the top Lagna house. R = retrograde.</p>
+            </div>
+            <dialog id="d2Dialog" class="d2-dialog"><div class="d2-dialog-header"><h3 id="d2DialogTitle">D2 Chart</h3><button type="button" id="d2DialogClose" aria-label="Close expanded chart">Close</button></div><p id="d2DialogTime" class="d2-note"></p><div id="d2DialogChart" class="d2-large-chart"></div><div id="d2DialogPositions" class="d2-table-wrap"></div></dialog>
+            <dialog id="d2TransitionDialog" class="d2-dialog d2-transition-dialog">
+                <div class="d2-dialog-header"><h3 id="d2TransitionDialogTitle">D2 Transition</h3><button type="button" id="d2TransitionDialogClose">Close</button></div>
+                <div id="d2TransitionDetails"></div>
+                <div class="d2-comparison"><section><h4>BEFORE TRANSITION</h4><p id="d2BeforeTime" class="d2-note"></p><div id="d2BeforeChart"></div></section><section><h4>AFTER TRANSITION</h4><p id="d2AfterTime" class="d2-note"></p><div id="d2AfterChart"></div></section></div>
+                <p class="d2-note">Highlighted labels and shaded houses show actual D2 sign or house changes between these two computed instants. For an Ascendant event, its change causes the planetary houses to be recalculated.</p>
+                <button type="button" id="d2TransitionSimulate" class="btn-generate">Show transition in simulation</button>
+            </dialog>
+        </div>
         <div id="subSubHoraTab" class="tab-pane" style="display:none;">
             <div id="subSubInputHost"></div>
             <section id="subSubResults" class="table-section card" style="display:none;" aria-label="Sub-Sub Hora results">
@@ -606,6 +677,8 @@
         <p>Vedic Hora &amp; Sukshma Hora Calculator &middot; Powered by Swiss Ephemeris &middot; Lahiri / Chitrapaksha Ayanamsha &middot; Indian Standard Time (IST, UTC+5:30)</p>
     </footer>
 
+    <script src="/static/d2-transitions.js"></script>
+    <script src="/static/d2.js"></script>
     <script src="/static/app.js"></script>
 </body>
 </html>

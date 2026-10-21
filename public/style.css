@@ -20,6 +20,88 @@
     .app-nav .nav-tab .tab-icon { flex-shrink: 0; width: 16px; height: 16px; }
 }
 
+/* Phase 4: D2 charts and simulation, scoped to the existing design tokens. */
+[hidden] { display: none !important; }
+.d2-intro { padding: 22px; display: flex; gap: 20px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.d2-intro p { color: var(--color-text-muted); font-size: .85rem; margin-top: 8px; max-width: 660px; line-height: 1.6; }
+.d2-segments { display: flex; flex-shrink: 0; border: 1px solid var(--color-border); padding: 4px; border-radius: 10px; background: var(--color-bg); gap: 3px; }
+.d2-segments button, .d2-playback button, .d2-dialog button { border: 1px solid var(--color-border); border-radius: 7px; padding: 10px 13px; font: inherit; font-size: .8rem; color: var(--color-text-secondary); background: var(--color-surface); cursor: pointer; }
+.d2-segments button { border-color: transparent; background: transparent; }
+.d2-segments button.active, .d2-playback .d2-primary { background: var(--color-accent); color: white; }
+#d2Tab button:focus-visible, #d2Tab input:focus-visible, #d2Tab select:focus-visible, #d2Tab summary:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+#d2Tab button:disabled { opacity: .45; cursor: default; }
+.d2-empty { text-align: center; padding: 50px 20px; color: var(--color-text-muted); border: 1px dashed var(--color-border); border-radius: 12px; }
+.d2-note { color: var(--color-text-muted); font-size: .78rem; line-height: 1.6; margin: 12px 0; overflow-wrap: anywhere; }
+.d2-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.d2-chart-card { display: block; width: 100%; text-align: left; padding: 18px; cursor: pointer; font: inherit; color: var(--color-text); transition: border-color .15s; }
+.d2-chart-card:hover { border-color: var(--color-accent); }
+.d2-chart-expand { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; width: 100%; text-align: left; cursor: pointer; }
+.d2-hora-changes { border-top: 1px solid var(--color-border); padding-top: 12px; margin-top: 12px; font-size: .78rem; }
+.d2-hora-changes summary { cursor: pointer; font-weight: 600; }
+.d2-hora-changes ul { padding: 8px 0 0 16px; }
+.d2-hora-changes li { margin: 8px 0; }
+.d2-hora-changes button, .d2-transition-table button { background: transparent; color: var(--color-accent); border: 0; padding: 4px 0; font: inherit; text-align: left; cursor: pointer; line-height: 1.6; }
+.d2-transition-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 20px; margin-bottom: 20px; }
+.d2-transition-actions > div { flex: 1 1 350px; }
+.d2-transition-actions .btn-generate { width: auto; min-width: 220px; }
+#d2TransitionStatus { font-size: .8rem; color: var(--color-text-muted); flex-basis: 100%; }
+.d2-transition-timeline { padding: 20px; margin-top: 24px; }
+.d2-transition-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px; }
+.d2-transition-heading label { display: flex; gap: 8px; align-items: center; font-size: .8rem; }
+.d2-transition-heading select { padding: 10px; color: var(--color-text); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 8px; max-width: 100%; }
+.d2-transition-table tbody tr { cursor: pointer; }
+.d2-transition-table tbody tr:hover, .d2-transition-table tbody tr:focus { background: var(--color-accent-subtle); }
+.d2-no-changes { padding: 24px 0; color: var(--color-text-muted); font-size: .85rem; }
+.d2-transition-markers { height: 25px; position: relative; margin: 0 8px; }
+.d2-transition-marker { border: 0; background: transparent; position: absolute; transform: translateX(-50%); top: 0; padding: 0; font-size: 16px; width: 20px; height: 24px; cursor: pointer; }
+.d2-asc-marker, .d2-asc-key { color: #9b51b6; }
+.d2-planet-marker, .d2-planet-key { color: #c66b09; }
+.d2-selected-transition { margin: 15px 0; padding: 12px; border: 1px solid var(--color-border); border-radius: 8px; font-size: .8rem; background: var(--color-accent-subtle); line-height: 1.7; }
+.d2-transition-dialog { width: min(1300px, 96vw); }
+.d2-comparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; margin: 20px 0; }
+.d2-comparison h4 { font-size: .85rem; letter-spacing: .06em; }
+@media (max-width:700px) { .d2-comparison { grid-template-columns: 1fr; } .d2-transition-heading label { flex-direction: column; align-items: flex-start; width: 100%; } .d2-transition-actions .btn-generate { width: 100%; } .d2-transition-timeline { padding: 14px; } }
+.d2-card-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.d2-card-heading h3 { font: 600 1.1rem var(--font-heading); }
+.d2-card-heading span { color: var(--color-text-muted); font-size: .7rem; }
+.d2-chart-card p { color: var(--color-text-muted); font-size: .72rem; line-height: 1.6; margin: 9px 0; }
+.d2-expand-hint { color: var(--color-accent); font-size: .74rem; }
+.d2-chart { display: block; width: 100%; height: auto; aspect-ratio: 1; margin: 12px auto; border-radius: 8px; background: white; }
+.d2-chart text { font-family: 'Inter', sans-serif; text-anchor: middle; fill: #172b49; }
+.d2-chart .d2-sign { font-size: 21px; fill: #51627a; }
+.d2-chart .d2-planet { font-size: 22px; font-weight: 600; }
+.d2-chart .d2-changed { fill: #b45309; font-weight: 800; text-decoration: underline; }
+.d2-simulation { padding: 24px; }
+.d2-sim-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.d2-sim-heading h3 { margin-top: 5px; font: 600 1.4rem var(--font-heading); font-variant-numeric: tabular-nums; }
+#d2Status { color: var(--color-accent); font-size: .8rem; }
+.d2-sim-meta { padding: 12px 0; color: var(--color-text-secondary); font-size: .85rem; line-height: 1.6; }
+.d2-large-chart { max-width: 630px; margin: 0 auto; }
+.d2-timeline { margin: 20px 5px; }
+.d2-timeline label { font-size: .8rem; font-weight: 600; }
+#d2Slider { display: block; width: 100%; margin: 16px 0 0; accent-color: var(--color-accent); cursor: pointer; height: 24px; }
+.d2-markers { position: relative; height: 20px; margin: 0 8px; }
+.d2-marker { position: absolute; top: 0; height: 18px; width: 16px; transform: translateX(-50%); background: transparent; border: 0; cursor: pointer; }
+.d2-marker::after { content: ''; position: absolute; height: 10px; border-left: 2px solid var(--color-accent); top: 2px; left: 7px; }
+.d2-range-labels { display: flex; justify-content: space-between; color: var(--color-text-muted); gap: 20px; font-size: .74rem; font-variant-numeric: tabular-nums; }
+.d2-playback { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.d2-options { display: flex; flex-wrap: wrap; align-items: end; gap: 20px; margin: 24px 0 14px; }
+.d2-options label { display: flex; flex-direction: column; gap: 7px; font-size: .78rem; color: var(--color-text-secondary); }
+.d2-options select, .d2-options input[type=datetime-local] { padding: 10px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-bg); color: var(--color-text); font: inherit; min-height: 40px; }
+.d2-options .d2-highlight-option { flex-direction: row; align-items: center; min-height: 40px; }
+.d2-positions { margin-top: 20px; border-top: 1px solid var(--color-border); padding-top: 15px; }
+.d2-positions summary { cursor: pointer; font-size: .9rem; font-weight: 600; padding: 8px 0 15px; }
+.d2-table-wrap { overflow-x: auto; }
+.d2-position-table { width: 100%; border-collapse: collapse; font-size: .78rem; white-space: nowrap; }
+.d2-position-table th, .d2-position-table td { padding: 12px; border-bottom: 1px solid var(--color-border); text-align: left; font-variant-numeric: tabular-nums; }
+.d2-position-table th { background: var(--color-bg); color: var(--color-text-secondary); }
+.d2-placement-change { background: var(--color-accent-subtle); }
+.d2-dialog { width: min(1000px, 95vw); max-height: 92vh; overflow: auto; border: 1px solid var(--color-border); border-radius: 16px; padding: 24px; margin: auto; background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-lg); }
+.d2-dialog::backdrop { background: rgba(15,23,42,.65); }
+.d2-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+@media (max-width: 1200px) { .d2-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .d2-intro { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 700px) { .d2-grid { grid-template-columns: 1fr; } .d2-simulation, .d2-dialog { padding: 14px; } .d2-options { gap: 14px; } .d2-sim-heading { align-items: flex-start; flex-direction: column; } .d2-segments { width: 100%; } .d2-segments button { flex: 1; } .d2-sim-heading h3 { font-size: 1.15rem; } .app-nav .nav-inner { flex-wrap: wrap; } .app-nav .nav-tab { flex-basis: calc(50% - 4px); } }
+
 /* ─── Design Tokens ─────────────────────────────────────────────── */
 :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;

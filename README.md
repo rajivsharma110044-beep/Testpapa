@@ -32,6 +32,249 @@ http://127.0.0.1:8000
 
 ---
 
+## Exact D2 Planetary Transitions (Phase 5)
+
+Open `http://127.0.0.1:8000/#d2`, select date, location, FROM and TO, then click
+**Find Exact D2 Changes**. This also generates the Hora charts if needed.
+The detector scans the complete selected range, including midnight crossings.
+
+- **Exact D2 Transition Timeline** appears below the Hora cards, with dates,
+  IST times, object, previous/new D2 sign, change type and active Hora.
+  Filter All, Ascendant only, or planetary D2 sign changes only. The summary
+  always describes the complete result, including first/last event times.
+- **Changes During This Hora** expands beneath each existing chart. Events
+  are grouped from the same backend event list and limited to the selected
+  overlap. Chart-start timestamps remain unchanged. An Ascendant event is
+  reported once as the cause of recalculated houses, rather than as nine
+  independent planetary D2 sign events.
+- Click any table row or card event to compare actual Swiss Ephemeris charts
+  **one second before and one second after** the detected instant. The view
+  shows the cause, longitude, signs, houses, active Hora and numerical bracket.
+  Changed labels and affected houses are highlighted. Desktop charts sit
+  side by side; mobile charts stack. Close events are identified because the
+  requested ±1 second comparison may include more than one actual change.
+- The simulator uses purple diamond markers for Ascendant events and orange
+  circles for planetary D2 sign events. Hover for details, click to calculate
+  at that exact event timestamp, or use **Previous/Next D2 Change**. Event
+  details remain visible at that instant. Existing Hora navigation, slider
+  precision, typed input and playback continue working. Editing the query
+  clears old events and aborts superseded transition requests.
+- Empty results explicitly say **No D2 placement changes detected during
+  this interval.**
+
+### Search method and precision
+
+`hora_calculator/d2_transitions.py` searches only D1 sidereal midpoints
+`15° + 30° × k`. Under classical Parashari D2, these can change Cancer/Leo
+placement. A D1 sign boundary or 359°/0° wrap preserves the D2 sign and does
+not become a false event.
+
+The search begins with windows no larger than five minutes and exact Swiss
+longitude/speed evaluations. Conservative acceleration envelopes certify
+that a window cannot reach a midpoint or that its motion is monotonic.
+Ambiguous windows are subdivided even when both endpoint placements agree.
+This handles stationary points and retrograde recrossings without comparing
+only Hora snapshots or interpolating placements. Candidate crossings are
+bracketed and bisected to at most **0.002 seconds**. Placements are confirmed
+on both sides, with smaller confirmation offsets for close crossings.
+An exact stationary touch without a lasting sign change is discarded.
+
+The reported instant normally uses the forward-time edge of the refined
+bracket, so simulation shows the newly entered state. Exactly confirmed
+query endpoints retain their endpoint timestamp. Numerical precision is
+relative to the installed ephemeris; it is **not a guarantee of absolute
+one-second astronomical accuracy**. Separate tighter root calculations
+validated real Ascendant results within 0.002 seconds at all four presets.
+
+Both FROM and TO are included in transition search results. Hora cards use
+`[Hora start, Hora end)` ownership; only an event at the final selected TO
+is included in the last overlapping card. Active Hora is always determined
+at the actual event timestamp. These fields are separate in the API, so
+shared-boundary events do not appear twice in adjacent cards.
+
+All astronomical settings remain in the existing D2 service. Its new scalar
+state helper shares the existing geocentric sidereal flags and mean-node
+convention. The Ascendant search uses `houses_ex2` to obtain the same local
+sidereal horizon plus speed; original chart Ascendants still use `houses_ex`.
+Both functions use Lahiri and the original location coordinates. See the
+[Swiss Ephemeris house API](https://www.astro.com/swisseph/swephprg.pdf).
+
+Repeated searches are cached by exact query bounds and location; Hora
+schedules are reused. Search runs in a backend worker so the UI APIs remain
+available. The reusable Python service supports at most 31 days, a bounded
+number of refinements, and the configured Indian locations (latitude within
+±35°); the existing single-date FROM/TO controls naturally select up to one
+day. Unsupported motion bounds or numerical failures return an error instead
+of a partial successful timeline. No new runtime packages or databases added.
+
+### Transition API, files and validation
+
+`POST /api/d2/transitions` (also `/d2/transitions`) accepts the existing
+`date_str`, `location_id`, `from_time`, `to_time` payload. It returns one
+chronologically sorted event collection for all three frontend views.
+Each event includes ID, UTC and IST timestamps, type, object, old/new D2
+sign/house, longitude, Hora metadata, card ownership, numerical bracket,
+affected placements, nearby event IDs and the two comparison charts.
+The response also includes summary counts, endpoint rule and precision note.
+
+New files: `hora_calculator/d2_transitions.py`, `d2-transitions.js`,
+`tests/test_d2_transitions.py`, `tests/test_d2_transitions_frontend.cjs`.
+Updated: `hora_calculator/d2.py`, `web_app.py`, `d2.js`, `index.html`,
+`style.css`, `tests/browser_d2.py`, this README, and the corresponding
+frontend copies in `static/`, `public/`, and `public/static/`.
+
+```powershell
+Set-Location 'E:\sub divisions'
+python -m pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
+node --test --test-isolation=none tests/test_d2_frontend.cjs tests/test_d2_transitions_frontend.cjs
+python tests/browser_d2.py
+python web_app.py
+```
+
+The browser suite needs the optional Playwright/Chromium setup documented
+below. Executed Phase 5 checks: **86 Python tests, 10 JavaScript tests and
+6 Chromium browser tests passed, with no skipped tests**. The Python run used
+the existing development-only `pypdf` dependency from ignored
+`tests/scratch/deps` via `PYTHONPATH`. JavaScript syntax checks and
+`git diff --check` also passed.
+
+Phase 5 validation covers numerical midpoint and wrap boundaries,
+forward/retrograde motion, two recrossings within a sampling window (including
+0.2 seconds apart), stationary touches, exact endpoints, deduplication,
+midnight/UTC conversion, active Hora and card ownership, a real Moon event,
+multiple events in one Hora, a real Mercury retrograde/direct recrossing,
+independent Ascendant root refinement at all four locations, a dense full-day
+Ascendant comparison, marker positions, event navigation, stale-query
+cancellation, responsive comparisons and existing-feature regressions.
+
+## D2 Chart & Simulation (Phase 4)
+
+Start the existing application from PowerShell:
+
+```powershell
+Set-Location 'E:\sub divisions'
+python -m pip install -r requirements.txt
+python web_app.py
+```
+
+Open `http://127.0.0.1:8000/#d2`. Select date, location, FROM and TO, then
+**Generate D2 Charts**. The existing controls, quick presets and four location
+presets are reused. Andhra Pradesh retains its existing Visakhapatnam preset
+(17.6868° N, 83.2185° E). A TO time on or before FROM means the next day.
+
+**Hora-Wise D2 Charts** batches every main planetary Hora overlapping the
+selected half-open interval. The original sunrise/sunset and Chaldean engine
+supplies unrounded boundaries; each chart is independently calculated at its
+actual Hora start, including the first Hora when it starts before FROM.
+Cards show the full dates, interval and chart time. Click a card to expand it
+and inspect all ten placements, including Lagna, longitudes and motion.
+The timestamp tooltip and expanded view preserve the exact microsecond value.
+
+**Live Time Simulation** starts at FROM and stays within the generated range.
+The slider supports 1 minute, 10 seconds and 1 second. Direct date/time entry
+is interpreted in Asia/Kolkata, independently of the browser's timezone.
+Markers and Previous/Next Hora jump to exact Hora starts inside the range;
+the first overlapping start before FROM is available in the batch cards.
+Previous/Next minute change the selected instant by 60 seconds. Reset returns
+to FROM. At 1×, playback advances one simulated minute after each real second;
+5×, 10× and 30× multiply that advance. Each calculation finishes before the
+next playback tick is scheduled. Playback pauses at TO, on navigation away,
+when the page is hidden, or after an error. Editing the query requires
+regeneration, so results cannot silently use a previous location or range.
+
+### Calculation and rendering conventions
+
+- `hora_calculator/d2.py` is the shared service for batch and instant charts.
+  It reuses the existing ephemeris initialization, path, timezone and UT
+  conversion. Planets use `FLG_SWIEPH | FLG_SIDEREAL | FLG_SPEED` without a
+  topocentric flag. The local geographic horizon Ascendant uses sidereal
+  `houses_ex` with Lahiri and the selected latitude/longitude. Ayanamsha is
+  applied by Swiss Ephemeris, with no second subtraction.
+- Nodes default to **mean Rahu**, with Ketu exactly 180° opposite and the same
+  longitude speed. Retrograde status comes from negative longitude speed.
+- The sole divisional method is **classical Parashari D2**: in odd D1 signs,
+  degrees `[0,15)` map to Leo and `[15,30)` to Cancer; in even signs the order
+  is reversed. Exactly 15° belongs to the second portion. Lagna uses the same
+  transformation. Classical D2 placements consequently occupy Cancer or Leo.
+- The responsive North Indian SVG retains twelve fixed house regions, with
+  house 1 at the top and houses increasing anticlockwise. D2 whole-sign house
+  number is `(D2 sign - D2 Lagna sign) mod 12 + 1`. Sign labels follow zodiacal
+  order from D2 Lagna. Occupants are clustered inside their calculated regions;
+  the original D1 houses are never used. SVG tooltips identify full names.
+- Many simulated instants correctly retain identical D2 placements. Only
+  actual changes of D2 sign or house receive the optional highlight.
+
+The existing configuration has no bundled `.se1` files and supports the
+Swiss library's Moshier fallback. D2 uses the same behavior and reports the
+returned engine per planetary position in JSON. Dates unavailable in the
+installed ephemeris return a clear error. A custom ephemeris path remains
+configurable through the existing `SWISS_EPHE_PATH` or `EPHE_PATH` mechanism.
+
+Swiss API reference used for the sidereal flags and horizon calculation:
+[Swiss Ephemeris programming documentation](https://www.astro.com/ftp/swisseph/doc/swephprg.2.10.htm).
+
+### API and request handling
+
+`POST /api/d2/hora-charts` accepts the existing calculation request:
+
+```json
+{"date_str":"2026-10-21","location_id":"1","from_time":"08:00","to_time":"15:00"}
+```
+
+It returns the query bounds, coordinates, Hora schedule, independent charts
+and initial FROM chart. `POST /api/d2/chart-at-time` accepts the same fields
+plus an offset-aware ISO `timestamp`, and returns that exact chart and active
+Hora. The instant endpoint validates inclusive FROM/TO bounds. Both routes
+also work without `/api`. `/docs` describes their schemas.
+
+Schedules are cached by range and exact location, so slider requests do not
+repeat sunrise/sunset calculations. A bounded backend cache stores exact
+chart instants; the browser also caches results and batch Hora starts.
+Slider dragging debounces requests for 120 ms and aborts superseded work.
+A monotonically increasing request version prevents delayed responses from
+overwriting the latest selection, even before its debounced request starts.
+The large chart's time always identifies its calculated result; a separate
+requested-time message appears while awaiting another instant. No positions
+or divisional placements are interpolated. No frontend dependencies added.
+
+### Phase 4 files and verification
+
+Created: `hora_calculator/d2.py`, `d2.js`, `tests/test_d2.py`,
+`tests/test_d2_frontend.cjs`, `tests/browser_d2.py`.
+Modified: `web_app.py`, `app.js`, `index.html`, `style.css`, and this README.
+The four frontend assets are synchronized into `static/`, `public/` and
+`public/static/` for the project's existing deployment arrangements.
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
+node --test --test-isolation=none tests/test_d2_frontend.cjs
+```
+
+Optional browser integration suite (requires Playwright and Chromium):
+
+```powershell
+python -m pip install playwright
+python -m playwright install chromium
+python tests/browser_d2.py
+```
+
+Executed during Phase 4 implementation: **71 Python tests passed, 6 JavaScript
+tests passed, 4 Chromium browser tests passed**. The Python run included the
+existing PDF/Excel, Hora, Sub-Hora, Sub-Sub Hora and Nakshatra regressions,
+with no skipped tests. The development-only `pypdf` dependency was installed
+in ignored `tests/scratch/deps` for this run and added to `PYTHONPATH`.
+The optional browser suite starts its own isolated local server, checks the
+mobile layout and original tabs, exercises exact seconds, typed times,
+midnight crossing, delayed requests, playback, reset and Hora jumps, and saves
+screenshots under ignored `tests/scratch/` for inspection. Astronomy tests
+compare geocentric sidereal results against tropical longitude minus the
+true Lahiri ayanamsha, verify the Ascendant with an independent horizon
+formula at all four locations, and check the J2000 solar reference, node
+opposition, D2 boundaries, house assignment, cache reuse and batch/instant
+identity. `git diff --check` and JavaScript syntax checks also passed.
+
 ## Sub-Sub Hora tab (Phase 3)
 
 Run `python web_app.py` and open `http://127.0.0.1:8000/#sub-sub-hora`.

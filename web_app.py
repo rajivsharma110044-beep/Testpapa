@@ -13,6 +13,7 @@ import os
 import sys
 import io
 import tempfile
+import swisseph as swe
 from datetime import datetime, date, timedelta
 from typing import List, Dict, Any, Optional
 
@@ -56,6 +57,9 @@ from hora_calculator.nakshatra_calendar import (
 )
 from hora_calculator.excel_exporter import export_to_excel
 from hora_calculator.sub_sub_hora import sub_sub_hora_rows
+from hora_calculator.d2 import (build_d2_chart, generate_hora_wise_d2_charts,
+                                hora_schedule, active_hora)
+from hora_calculator.d2_transitions import find_d2_transitions
 from hora_calculator.sub_sub_exporter import export_sub_sub_excel, export_sub_sub_pdf
 from hora_calculator.config import LOCATION_PRESETS, WEEKDAY_RULERS, PLANET_CHALDEAN_ORDER, NAKSHATRAS
 
@@ -143,6 +147,17 @@ class CalculationRequest(BaseModel):
         if v not in LOCATION_PRESETS:
             raise ValueError(f"Invalid location ID: '{v}'.")
         return v
+
+
+class D2InstantRequest(CalculationRequest):
+    timestamp: datetime
+
+    @field_validator("timestamp")
+    @classmethod
+    def validate_timestamp(cls, value):
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Timestamp must include an explicit timezone offset.")
+        return value.astimezone(IST_TZ)
 
 
 class NakshatraCalendarRequest(BaseModel):
@@ -258,6 +273,18 @@ async def serve_js():
     """Serves the frontend JavaScript directly."""
     content = _get_file_content("app.js")
     return Response(content=content, media_type="application/javascript")
+
+
+@app.get("/d2.js")
+@app.get("/static/d2.js")
+async def serve_d2_js():
+    return Response(content=_get_file_content("d2.js"), media_type="application/javascript")
+
+
+@app.get("/d2-transitions.js")
+@app.get("/static/d2-transitions.js")
+async def serve_d2_transitions_js():
+    return Response(content=_get_file_content("d2-transitions.js"), media_type="application/javascript")
 
 
 # ─── API Endpoints (Registered with and without /api prefix) ─────────────────
@@ -447,6 +474,43 @@ async def download_sub_sub_pdf(req: CalculationRequest):
         io.BytesIO(content), media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="Sub_Sub_Hora_{req.date_str}.pdf"'},
     )
+
+
+# ─── D2 Chart and Simulation Endpoints ──────────────────────────────────────
+
+@app.post("/d2/hora-charts")
+@app.post("/api/d2/hora-charts")
+async def d2_hora_charts(req: CalculationRequest):
+    try:
+        return generate_hora_wise_d2_charts(
+            req.date_str, get_location_by_preset_id(req.location_id), req.from_time, req.to_time)
+    except (ValueError, OverflowError, RuntimeError, swe.Error) as exc:
+        raise HTTPException(status_code=400, detail=f"D2 calculation unavailable: {exc}")
+
+
+@app.post("/d2/chart-at-time")
+@app.post("/api/d2/chart-at-time")
+async def d2_chart_at_time(req: D2InstantRequest):
+    try:
+        start, end = parse_date_and_time_range(req.date_str, req.from_time, req.to_time)
+        if not start <= req.timestamp <= end:
+            raise ValueError("Simulation timestamp must be within the selected FROM/TO range.")
+        location = get_location_by_preset_id(req.location_id)
+        return {"success": True, "chart": build_d2_chart(req.timestamp, location),
+                "active_hora": active_hora(req.timestamp, hora_schedule(start, end, location))}
+    except (ValueError, OverflowError, RuntimeError, swe.Error) as exc:
+        raise HTTPException(status_code=400, detail=f"D2 calculation unavailable: {exc}")
+
+
+@app.post("/d2/transitions")
+@app.post("/api/d2/transitions")
+def d2_transitions(req: CalculationRequest):
+    # A worker thread keeps the async app responsive during the adaptive scan.
+    try:
+        start, end = parse_date_and_time_range(req.date_str, req.from_time, req.to_time)
+        return find_d2_transitions(start, end, get_location_by_preset_id(req.location_id))
+    except (ValueError, OverflowError, RuntimeError, swe.Error) as exc:
+        raise HTTPException(status_code=400, detail=f"D2 transition search unavailable: {exc}")
 
 
 # ─── Nakshatra Calendar Endpoints ───────────────────────────────────────────
