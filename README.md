@@ -9,6 +9,75 @@ A high-precision Vedic astrology engine, fast web application, and executive rep
 
 ---
 
+## Phase 6: Live Moon Tracker and timestamp lookup
+
+Open **Live Moon Tracker** (or `/#moon`) for two large live cards and an
+independent **Find Moon Degree at Any Date & Time** panel. The IST clock
+uses the current absolute browser time each second. While the tab is visible,
+the Moon requests a fresh Swiss Ephemeris calculation every second; requests
+never overlap, and no speed-based interpolation or artificial movement is used.
+Returning from suspension, switching back to the tracker, or reconnecting
+immediately requests a fresh position. Errors label the last calculated position
+and its timestamp instead of presenting stale data as current.
+
+`GET /api/moon/position` calculates server current time.
+`POST /api/moon/position` accepts an explicit ISO timestamp, for example:
+
+```json
+{"timestamp":"2026-10-21T09:30:17+05:30"}
+```
+
+Both call `hora_calculator/moon_tracker.py`, which reuses the existing
+`get_moon_sidereal_longitude` engine and ephemeris configuration. Lahiri mode is
+initialized in the calling worker, UTC is converted to Julian Day UT, and
+`FLG_SIDEREAL | FLG_SWIEPH | FLG_SPEED` returns geocentric ecliptic longitude.
+No ayanamsha is subtracted again. See the
+[Swiss Ephemeris programming reference](https://www.astro.com/swisseph/swephprg.htm).
+
+Responses include the exact UTC and IST timestamps, absolute and within-sign
+longitude (numeric and DMS), sign, Nakshatra, Pada, and the actual ephemeris
+engine/status. Existing Moshier fallback is explicitly disclosed in both cards.
+Unavailable ephemeris dates return HTTP 422 with a meaningful error; naive,
+invalid and missing timestamps are rejected. The UI always interprets inputs
+as standard IST (UTC+05:30), including dates before Indian standardization;
+it does not silently apply historical Kolkata local-mean-time offsets.
+
+The selected-time request, error and result have separate state from the live
+tracker. Clearing a result affects only the lookup. Whole-arcsecond DMS carries
+across seconds/minutes and wraps at 360°. Within-sign rounding is capped at
+29°59′59″ until the unrounded longitude crosses the sign boundary, keeping the
+display in [0°,30°). Sign, Nakshatra and Pada use unrounded positions.
+
+Changed sources: `web_app.py`, `hora_calculator/moon_tracker.py`,
+`moon-tracker.js`, `app.js`, `index.html`, `style.css`, this README,
+`tests/test_moon_tracker.py`, and `tests/browser_moon_tracker.py`.
+Frontend assets are synchronized into `static/`, `public/`, `public/static/`.
+
+Validation commands:
+
+```bash
+python run_tests.py
+node --test --test-isolation=none tests/test_d2_frontend.cjs tests/test_d2_transitions_frontend.cjs
+python tests/browser_moon_tracker.py
+python tests/browser_d2.py
+```
+
+The Phase 6 tests cover historical and future lookups, one-second changes,
+UTC midnight/year/leap-day conversions, Lahiri vs tropical-minus-ayanamsha,
+configuration across worker threads, every Nakshatra/Pada boundary, all zodiac
+boundaries, DMS carry/wrap, invalid and unavailable dates, actual engine
+disclosure, shared live/lookup instant agreement and deployment asset parity.
+Chromium checks run in a non-IST browser timezone and cover live updates during
+a delayed lookup, clear, errors/reconnection, all navigation tabs, seconds,
+the current-time shortcut, and desktop/mobile light/dark layouts.
+
+Phase 6 validation on 23 October 2026: full Python suite **94 passed,
+1 skipped** (the existing PDF export inspection needs optional `pypdf`);
+all **9 Moon-specific Python tests passed**, including a separate rerun after
+adding pre-standardization IST coverage; **10 JavaScript tests passed**;
+**4 Moon Chromium tests and 6 existing D2 Chromium tests passed**.
+Desktop, mobile and dark-theme screenshots were visually inspected.
+
 ## 🌐 Fast Web Application (Recommended)
 
 To launch the web application:

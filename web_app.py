@@ -60,6 +60,7 @@ from hora_calculator.sub_sub_hora import sub_sub_hora_rows
 from hora_calculator.d2 import (build_d2_chart, generate_hora_wise_d2_charts,
                                 hora_schedule, active_hora)
 from hora_calculator.d2_transitions import find_d2_transitions
+from hora_calculator.moon_tracker import moon_position
 from hora_calculator.sub_sub_exporter import export_sub_sub_excel, export_sub_sub_pdf
 from hora_calculator.config import LOCATION_PRESETS, WEEKDAY_RULERS, PLANET_CHALDEAN_ORDER, NAKSHATRAS
 
@@ -158,6 +159,24 @@ class D2InstantRequest(CalculationRequest):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("Timestamp must include an explicit timezone offset.")
         return value.astimezone(IST_TZ)
+
+
+class MoonPositionRequest(BaseModel):
+    timestamp: datetime
+
+    @field_validator("timestamp", mode="before")
+    @classmethod
+    def explicit_datetime(cls, value):
+        if not isinstance(value, (str, datetime)) or (isinstance(value, str) and "T" not in value):
+            raise ValueError("Use an ISO date/time with an explicit timezone offset.")
+        return value
+
+    @field_validator("timestamp")
+    @classmethod
+    def aware_timestamp(cls, value):
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Timestamp must include an explicit timezone offset.")
+        return value
 
 
 class NakshatraCalendarRequest(BaseModel):
@@ -288,6 +307,32 @@ async def serve_d2_transitions_js():
 
 
 # ─── API Endpoints (Registered with and without /api prefix) ─────────────────
+
+@app.get("/moon-tracker.js")
+@app.get("/static/moon-tracker.js")
+async def serve_moon_tracker_js():
+    return Response(content=_get_file_content("moon-tracker.js"), media_type="application/javascript")
+
+
+def _moon_response(timestamp, response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return moon_position(timestamp)
+    except (swe.Error, ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail=f"Moon calculation unavailable for this timestamp: {exc}") from exc
+
+
+@app.get("/moon/position")
+@app.get("/api/moon/position")
+def live_moon_position(response: Response):
+    return _moon_response(datetime.now(IST_TZ).replace(microsecond=0), response)
+
+
+@app.post("/moon/position")
+@app.post("/api/moon/position")
+def selected_moon_position(req: MoonPositionRequest, response: Response):
+    return _moon_response(req.timestamp, response)
+
 
 @app.get("/locations")
 @app.get("/api/locations")

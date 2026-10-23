@@ -102,6 +102,32 @@
 @media (max-width: 1200px) { .d2-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .d2-intro { align-items: flex-start; flex-direction: column; } }
 @media (max-width: 700px) { .d2-grid { grid-template-columns: 1fr; } .d2-simulation, .d2-dialog { padding: 14px; } .d2-options { gap: 14px; } .d2-sim-heading { align-items: flex-start; flex-direction: column; } .d2-segments { width: 100%; } .d2-segments button { flex: 1; } .d2-sim-heading h3 { font-size: 1.15rem; } .app-nav .nav-inner { flex-wrap: wrap; } .app-nav .nav-tab { flex-basis: calc(50% - 4px); } }
 
+/* Phase 6: live Moon tracker, using the existing light/dark tokens. */
+.moon-intro { margin-bottom: 22px; }
+.moon-intro p { color: var(--color-text-muted); margin-top: 8px; font-size: .85rem; }
+.moon-live-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 22px; margin-bottom: 22px; }
+.moon-live-card { padding: 28px; border-top: 3px solid var(--color-accent); min-width: 0; }
+.moon-large-value { font: 600 clamp(1.8rem, 3.6vw, 3.6rem)/1.3 var(--font-heading); font-variant-numeric: tabular-nums; margin: 20px 0 14px; color: var(--color-accent); white-space: nowrap; }
+.moon-live-card > p { font-size: .85rem; line-height: 1.6; }
+.moon-note { font-size: .78rem !important; color: var(--color-text-muted); line-height: 1.7; margin-top: 12px; overflow-wrap: anywhere; }
+.moon-lookup { padding: 24px; }
+.moon-inputs { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-end; }
+.moon-inputs .input-group { flex: 1 1 165px; min-width: 0; }
+.moon-inputs .btn-generate { width: auto; min-height: 48px; }
+.moon-inputs .btn-text-link { min-height: 48px; }
+.moon-timezone { display: block; padding: 14px 0; color: var(--color-text-secondary); font-size: .85rem; }
+.moon-result { margin-top: 24px; padding: 24px; border: 1px solid var(--color-accent); background: var(--color-accent-subtle); border-radius: 12px; }
+.moon-result-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 20px; }
+.moon-result-value { font: 600 clamp(2rem, 5vw, 3rem)/1.4 var(--font-heading); font-variant-numeric: tabular-nums; margin: 8px 0 20px; }
+.moon-result-dates, .moon-result-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.moon-result-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.moon-result dt { font-size: .75rem; color: var(--color-text-secondary); margin-bottom: 7px; }
+.moon-result dd { font-size: .95rem; font-weight: 600; margin: 0; }
+#moonTab button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+#moonTab button:disabled { opacity: .6; cursor: wait; }
+@media (max-width:900px) { .moon-live-grid { grid-template-columns: 1fr; } .moon-result-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width:500px) { .moon-live-card, .moon-lookup, .moon-result { padding: 18px; } .moon-large-value { font-size: 2.1rem; } .moon-inputs .btn-generate { width: 100%; } .moon-result-dates { grid-template-columns: 1fr; } }
+
 /* ─── Design Tokens ─────────────────────────────────────────────── */
 :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;

@@ -86,6 +86,10 @@
                 <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2h20v20H2zM2 2l20 20M22 2L2 22M12 2l10 10-10 10L2 12z" /></svg>
                 <span>D2 Chart &amp; Simulation</span>
             </button>
+            <button type="button" class="nav-tab" id="tabBtnMoon" data-tab="moonTab">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" /></svg>
+                <span>Live Moon Tracker</span>
+            </button>
         </div>
     </nav>
 
@@ -670,6 +674,59 @@
                 </div>
             </details>
         </div> <!-- End of #nakshatraTab -->
+        <div id="moonTab" class="tab-pane" style="display:none;">
+            <section class="moon-intro">
+                <span class="card-tag">Phase 6 · Lahiri / Chitrapaksha</span>
+                <h2 class="card-title">Live Moon Tracker</h2>
+                <p>Geocentric sidereal longitude · Asia/Kolkata · Independent of city</p>
+            </section>
+            <div class="moon-live-grid">
+                <section class="card moon-live-card" aria-label="Live IST Time">
+                    <span class="card-tag">Live IST Time</span>
+                    <div id="moonClock" class="moon-large-value">--:--:--</div>
+                    <p id="moonClockDate"></p>
+                    <p class="moon-note">IST (UTC+05:30) · Updates every second</p>
+                </section>
+                <section class="card moon-live-card" aria-label="Live Moon Sidereal Longitude">
+                    <span class="card-tag">Live Moon Sidereal Longitude</span>
+                    <div id="moonLiveLongitude" class="moon-large-value">—</div>
+                    <p id="moonLiveDetails">Connecting to Swiss Ephemeris…</p>
+                    <p id="moonLiveTimestamp" class="moon-note"></p>
+                    <p id="moonLiveStatus" class="moon-note" role="status">Waiting for calculation</p>
+                    <p id="moonLiveEngine" class="moon-note"></p>
+                </section>
+            </div>
+            <section class="card moon-lookup">
+                <div class="card-header">
+                    <span class="card-tag">Past · Present · Future</span>
+                    <h3 class="card-title">Find Moon Degree at Any Date &amp; Time</h3>
+                </div>
+                <form id="moonLookupForm" class="moon-inputs">
+                    <div class="input-group"><label for="moonDate">Date (YYYY-MM-DD)</label><input id="moonDate" type="date" min="0001-01-01" max="9999-12-31" required /></div>
+                    <div class="input-group"><label for="moonTime">Time (HH:MM:SS)</label><input id="moonTime" type="time" step="1" required /></div>
+                    <div class="input-group"><label>Timezone</label><span class="moon-timezone">IST (UTC+05:30)</span></div>
+                    <button id="moonFind" type="submit" class="btn-generate">Find Moon Degree</button>
+                    <button id="moonUseNow" type="button" class="btn-text-link">Use Current IST Time</button>
+                </form>
+                <p class="moon-note">Supported dates depend on the installed ephemeris. Unavailable dates return a clear error.</p>
+                <p id="moonLookupError" class="error-banner" role="alert" hidden></p>
+                <article id="moonResult" class="moon-result" aria-live="polite" hidden>
+                    <div class="moon-result-heading"><span class="card-tag">Historical / Selected-Time Calculation — Not Live</span><button id="moonClear" type="button" class="btn-text-link">Clear Result</button></div>
+                    <dl class="moon-result-dates"><div><dt>Selected Date</dt><dd id="moonResultDate"></dd></div><div><dt>Selected Time</dt><dd id="moonResultTime"></dd></div></dl>
+                    <p class="moon-note">Moon Sidereal Longitude · Absolute 0°–360°</p>
+                    <div id="moonResultLongitude" class="moon-result-value"></div>
+                    <dl class="moon-result-grid">
+                        <div><dt>Moon Zodiac Sign</dt><dd id="moonResultSign"></dd></div>
+                        <div><dt>Degree Within Sign</dt><dd id="moonResultWithin"></dd></div>
+                        <div><dt>Nakshatra</dt><dd id="moonResultNakshatra"></dd></div>
+                        <div><dt>Pada</dt><dd id="moonResultPada"></dd></div>
+                    </dl>
+                    <p id="moonResultEngine" class="moon-note"></p>
+                    <p id="moonResultUTC" class="moon-note"></p>
+                </article>
+            </section>
+            <p class="moon-note">Positions are calculated afresh with Swiss Ephemeris; no artificial movement is added. Whole arcseconds can remain unchanged between updates. DMS is rounded; within-sign rounding is capped at 29° 59′ 59″ until the actual sign boundary. Sign, Nakshatra and Pada use the unrounded longitude.</p>
+        </div>
     </main>
 
     <!-- ───── Footer ───── -->
@@ -679,6 +736,7 @@
 
     <script src="/static/d2-transitions.js"></script>
     <script src="/static/d2.js"></script>
+    <script src="/static/moon-tracker.js"></script>
     <script src="/static/app.js"></script>
 </body>
 </html>

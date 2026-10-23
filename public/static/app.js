@@ -169,6 +169,7 @@
         tabBtnNakshatra.addEventListener("click", () => switchTab("nakshatraTab"));
         subSubTabBtn.addEventListener("click", () => switchTab("subSubHoraTab"));
         document.getElementById("tabBtnD2").addEventListener("click", () => switchTab("d2Tab"));
+        document.getElementById("tabBtnMoon").addEventListener("click", () => switchTab("moonTab"));
         document.getElementById("subSub_btnToday").addEventListener("click", () => {
             subSubControls.date.value = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
         });
@@ -251,6 +252,17 @@
 
     // ─── Tab Switching ──────────────────────────────────────────
     function switchTab(tabId) {
+        const isMoon = tabId === "moonTab";
+        document.getElementById("tabBtnMoon").classList.toggle("active", isMoon);
+        document.getElementById("moonTab").style.display = isMoon ? "block" : "none";
+        window.moonTracker.setActive(isMoon);
+        if (isMoon) {
+            document.querySelectorAll(".nav-tab:not(#tabBtnMoon)").forEach(button => button.classList.remove("active"));
+            [horaTab, nakshatraTab, subSubPane, document.getElementById("d2Tab")].forEach(pane => { pane.style.display = "none"; });
+            d2Feature.pause();
+            history.replaceState(null, null, "#moon");
+            return;
+        }
         const isD2 = tabId === "d2Tab";
         document.getElementById("tabBtnD2").classList.toggle("active", isD2);
         document.getElementById("d2Tab").style.display = isD2 ? "block" : "none";
@@ -292,7 +304,9 @@
     }
 
     function initTabs() {
-        if (window.location.hash === "#d2") {
+        if (window.location.hash === "#moon") {
+            switchTab("moonTab");
+        } else if (window.location.hash === "#d2") {
             switchTab("d2Tab");
         } else if (window.location.hash === "#sub-sub-hora") {
             switchTab("subSubHoraTab");
