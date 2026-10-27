@@ -86,6 +86,10 @@
                 <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2h20v20H2zM2 2l20 20M22 2L2 22M12 2l10 10-10 10L2 12z" /></svg>
                 <span>D2 Chart &amp; Simulation</span>
             </button>
+            <button type="button" class="nav-tab" id="tabBtnD1D9" data-tab="d1d9Tab">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2h20v20H2zM2 2l20 20M22 2L2 22M12 2l10 10-10 10L2 12z" /></svg>
+                <span>D1 &amp; D9 Charts</span>
+            </button>
             <button type="button" class="nav-tab" id="tabBtnMoon" data-tab="moonTab">
                 <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" /></svg>
                 <span>Live Moon Tracker</span>
@@ -402,6 +406,31 @@
                 <button type="button" id="d2TransitionSimulate" class="btn-generate">Show transition in simulation</button>
             </dialog>
         </div>
+        <div id="d1d9Tab" class="tab-pane" style="display:none;">
+            <section class="card input-panel">
+                <div class="card-header"><span class="card-tag">Lahiri Sidereal · Whole-sign Houses</span><h2 class="card-title">D1 &amp; D9 Charts</h2></div>
+                <form id="d1d9Form" class="d1d9-inputs">
+                    <div class="input-group"><label for="d1d9Date">Date (IST)</label><input id="d1d9Date" type="date" min="0001-01-01" max="9999-12-31" required /></div>
+                    <div class="input-group"><label for="d1d9Time">Exact time · IST (UTC+05:30)</label><input id="d1d9Time" type="time" step="1" required /></div>
+                    <div class="input-group"><label for="d1d9Location">Location</label><select id="d1d9Location" required><option value="">Loading locations…</option></select></div>
+                    <button id="d1d9Generate" class="btn-generate" type="submit">Generate D1 &amp; D9 Charts</button>
+                </form>
+                <p id="d1d9Status" class="d2-note" role="status" aria-live="polite">Choose an exact instant and city to calculate both charts.</p>
+                <p id="d1d9Error" class="d1d9-error" role="alert" hidden></p>
+            </section>
+            <section id="d1d9Results" hidden>
+                <p id="d1d9Summary" class="d1d9-summary"></p>
+                <div class="d1d9-grid">
+                    <article class="card d1d9-card"><h3>D1 — Lagna / Rashi Chart</h3><button id="d1Expand" class="d2-chart-expand" type="button" aria-label="Enlarge D1 Lagna chart"><div id="d1Chart"></div><span class="d2-note">Click to enlarge</span></button></article>
+                    <article class="card d1d9-card"><h3>D9 — Navamsa Chart</h3><button id="d9Expand" class="d2-chart-expand" type="button" aria-label="Enlarge D9 Navamsa chart"><div id="d9Chart"></div><span class="d2-note">Click to enlarge</span></button></article>
+                </div>
+                <p id="d1d9Facts" class="d1d9-summary"></p>
+                <details class="card d1d9-positions"><summary>Planetary Positions</summary><div id="d1d9Positions" class="d2-table-wrap"></div></details>
+                <p id="d1d9Metadata" class="d2-note"></p>
+            </section>
+            <dialog id="d1d9Dialog" class="d2-dialog"><div class="d2-dialog-header"><h3 id="d1d9DialogTitle"></h3><button id="d1d9DialogClose" type="button" aria-label="Close expanded chart">Close</button></div><p id="d1d9DialogSummary" class="d2-note"></p><div id="d1d9DialogChart" class="d2-large-chart"></div></dialog>
+        </div>
+
         <div id="subSubHoraTab" class="tab-pane" style="display:none;">
             <div id="subSubInputHost"></div>
             <section id="subSubResults" class="table-section card" style="display:none;" aria-label="Sub-Sub Hora results">
@@ -736,6 +765,7 @@
 
     <script src="/static/d2-transitions.js"></script>
     <script src="/static/d2.js"></script>
+    <script src="/static/d1-d9.js"></script>
     <script src="/static/moon-tracker.js"></script>
     <script src="/static/app.js"></script>
 </body>

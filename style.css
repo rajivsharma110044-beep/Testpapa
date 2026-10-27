@@ -1676,3 +1676,17 @@ body {
     z-index: 5;
 }
 
+
+/* D1 / D9 exact-instant charts */
+.d1d9-inputs { display: grid; grid-template-columns: 1fr 1fr 1.25fr auto; gap: 18px; align-items: end; }
+.d1d9-inputs .btn-generate { margin: 0; min-height: 48px; font-size: .88rem; }
+.d1d9-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.d1d9-card { min-width: 0; padding: 22px; }
+.d1d9-card h3 { font-size: 1.2rem; color: var(--color-text); }
+.d1d9-summary { margin: 20px 0; line-height: 1.8; color: var(--color-text); }
+.d1d9-error { margin-top: 16px; color: #b42318; }
+#d1d9Results[hidden], #d1d9Error[hidden] { display: none; }
+@media (max-width: 1100px) { .d1d9-inputs { grid-template-columns: repeat(2,minmax(0,1fr)); } .nav-inner { flex-wrap: wrap; } }
+@media (max-width: 700px) { .d1d9-grid, .d1d9-inputs { grid-template-columns: 1fr; } .d1d9-card { padding: 14px; } }
+.d1d9-positions { padding: 20px; margin-top: 20px; }
+.d1d9-positions summary { cursor: pointer; font-size: .9rem; font-weight: 600; padding-bottom: 15px; }

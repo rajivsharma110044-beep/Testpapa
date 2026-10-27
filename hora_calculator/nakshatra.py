@@ -99,6 +99,11 @@ def get_nakshatra_at(dt: datetime) -> NakshatraPosition:
     Calculates the Moon's sidereal Nakshatra, Pada, and precise position for a given datetime.
     """
     lon, speed, _ = get_moon_sidereal_longitude(dt)
+    return nakshatra_from_longitude(lon, dt)
+
+
+def nakshatra_from_longitude(lon: float, dt: datetime) -> NakshatraPosition:
+    """Classify an already calculated sidereal Moon without another ephemeris call."""
     lon_mod = lon % 360.0
 
     nak_idx = int(lon_mod / NAKSHATRA_SPAN_DEG)  # 0 to 26

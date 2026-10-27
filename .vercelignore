@@ -1,0 +1,10 @@
+.git
+.venv
+venv
+**/__pycache__
+**/*.pyc
+tests
+.env
+.env.*
+Hora_Report_*.xlsx
+Hora_Report_*.pdf

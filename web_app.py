@@ -61,6 +61,7 @@ from hora_calculator.d2 import (build_d2_chart, generate_hora_wise_d2_charts,
                                 hora_schedule, active_hora)
 from hora_calculator.d2_transitions import find_d2_transitions
 from hora_calculator.moon_tracker import moon_position
+from hora_calculator.d1_d9 import generate_d1_d9_charts
 from hora_calculator.sub_sub_exporter import export_sub_sub_excel, export_sub_sub_pdf
 from hora_calculator.config import LOCATION_PRESETS, WEEKDAY_RULERS, PLANET_CHALDEAN_ORDER, NAKSHATRAS
 
@@ -176,6 +177,18 @@ class MoonPositionRequest(BaseModel):
     def aware_timestamp(cls, value):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("Timestamp must include an explicit timezone offset.")
+        return value
+
+
+class D1D9Request(MoonPositionRequest):
+    location_id: str
+
+    @field_validator("location_id")
+    @classmethod
+    def configured_location(cls, value):
+        value = value.strip()
+        if value not in LOCATION_PRESETS:
+            raise ValueError("Select a configured city.")
         return value
 
 
@@ -304,6 +317,22 @@ async def serve_d2_js():
 @app.get("/static/d2-transitions.js")
 async def serve_d2_transitions_js():
     return Response(content=_get_file_content("d2-transitions.js"), media_type="application/javascript")
+
+
+@app.get("/d1-d9.js")
+@app.get("/static/d1-d9.js")
+async def serve_d1_d9_js():
+    return Response(content=_get_file_content("d1-d9.js"), media_type="application/javascript")
+
+
+@app.post("/charts/d1-d9")
+@app.post("/api/charts/d1-d9")
+def d1_d9_charts(req: D1D9Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return generate_d1_d9_charts(req.timestamp, get_location_by_preset_id(req.location_id))
+    except (swe.Error, ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail=f"Charts unavailable for this timestamp: {exc}") from exc
 
 
 # ─── API Endpoints (Registered with and without /api prefix) ─────────────────

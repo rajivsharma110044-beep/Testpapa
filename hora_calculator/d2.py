@@ -41,13 +41,16 @@ def d2_house(sign: int, ascendant_sign: int) -> int:
     return (sign - ascendant_sign) % 12 + 1
 
 
-def calculate_sidereal_positions(timestamp: datetime, location: Location) -> list:
+def calculate_sidereal_positions(timestamp: datetime, location: Location, initialize=True) -> list:
     # Swiss configuration is thread-local in some builds; initialize in the
     # calculation thread, using the original path and Lahiri setup.
-    init_swiss_ephemeris()
-    return [calculate_sidereal_position(abbreviation, timestamp, location, initialize=False)
-            for _, abbreviation, _ in PLANETS] + [
-                calculate_sidereal_position("Ke", timestamp, location, initialize=False)]
+    if initialize:
+        init_swiss_ephemeris()
+    positions = [calculate_sidereal_position(abbreviation, timestamp, location, initialize=False)
+                 for _, abbreviation, _ in PLANETS]
+    rahu = positions[-1]
+    return positions + [{**rahu, "name": "Ketu", "abbreviation": "Ke",
+                         "longitude": (rahu["longitude"] + 180) % 360}]
 
 
 def calculate_sidereal_position(abbreviation, timestamp, location, initialize=True):
@@ -71,8 +74,9 @@ def calculate_sidereal_position(abbreviation, timestamp, location, initialize=Tr
             "ephemeris": "Swiss Ephemeris" if flags & swe.FLG_SWIEPH else "Moshier"}
 
 
-def calculate_sidereal_ascendant(timestamp: datetime, location: Location) -> float:
-    init_swiss_ephemeris()
+def calculate_sidereal_ascendant(timestamp: datetime, location: Location, initialize=True) -> float:
+    if initialize:
+        init_swiss_ephemeris()
     # Geographic horizon at the observer's coordinates; no planetary TOPOCTR
     # flag. houses_ex already returns sidereal longitude: do not subtract aya.
     _, ascmc = swe.houses_ex(datetime_to_jd_ut(timestamp), location.latitude,

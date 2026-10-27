@@ -145,6 +145,7 @@
     });
 
     // ─── Initialisation ─────────────────────────────────────────
+    const d1d9Feature = window.D1D9.createFeature();
     function init() {
         initTheme();
         startIstClock();
@@ -169,6 +170,7 @@
         tabBtnNakshatra.addEventListener("click", () => switchTab("nakshatraTab"));
         subSubTabBtn.addEventListener("click", () => switchTab("subSubHoraTab"));
         document.getElementById("tabBtnD2").addEventListener("click", () => switchTab("d2Tab"));
+        document.getElementById("tabBtnD1D9").addEventListener("click", () => switchTab("d1d9Tab"));
         document.getElementById("tabBtnMoon").addEventListener("click", () => switchTab("moonTab"));
         document.getElementById("subSub_btnToday").addEventListener("click", () => {
             subSubControls.date.value = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
@@ -252,6 +254,16 @@
 
     // ─── Tab Switching ──────────────────────────────────────────
     function switchTab(tabId) {
+        const isD1D9 = tabId === "d1d9Tab";
+        document.getElementById("tabBtnD1D9").classList.toggle("active", isD1D9);
+        document.getElementById("d1d9Tab").style.display = isD1D9 ? "block" : "none";
+        if (isD1D9) {
+            document.querySelectorAll(".nav-tab:not(#tabBtnD1D9)").forEach(button => button.classList.remove("active"));
+            document.querySelectorAll(".tab-pane:not(#d1d9Tab)").forEach(pane => { pane.style.display = "none"; });
+            d2Feature.pause(); window.moonTracker.setActive(false);
+            history.replaceState(null, null, "#d1-d9");
+            return;
+        }
         const isMoon = tabId === "moonTab";
         document.getElementById("tabBtnMoon").classList.toggle("active", isMoon);
         document.getElementById("moonTab").style.display = isMoon ? "block" : "none";
@@ -304,7 +316,9 @@
     }
 
     function initTabs() {
-        if (window.location.hash === "#moon") {
+        if (window.location.hash === "#d1-d9") {
+            switchTab("d1d9Tab");
+        } else if (window.location.hash === "#moon") {
             switchTab("moonTab");
         } else if (window.location.hash === "#d2") {
             switchTab("d2Tab");
@@ -376,6 +390,7 @@
 
             // Populate Phase 1 Hora location select
             d2Feature.setLocations(data.locations);
+            d1d9Feature.setLocations(data.locations);
             locationSelect.innerHTML = "";
             nakshatraLocationSelect.innerHTML = "";
 
@@ -400,6 +415,7 @@
             }
         } catch (err) {
             showError("Could not load locations: " + err.message);
+            d1d9Feature.setLocationError("Could not load locations: " + err.message);
         }
     }
 

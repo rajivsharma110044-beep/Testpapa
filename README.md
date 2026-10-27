@@ -9,6 +9,104 @@ A high-precision Vedic astrology engine, fast web application, and executive rep
 
 ---
 
+## Phase 7: D1 Lagna and D9 Navamsa
+
+Open **D1 & D9 Charts** or `/#d1-d9`. Choose a date, exact time including
+seconds, and one of the existing city presets, then generate both North Indian
+charts. Andhra Pradesh retains the existing **Visakhapatnam** coordinates.
+Desktop shows equal-width charts side by side; mobile stacks them. Click either
+chart to enlarge it, and expand **Planetary Positions** for the ten objects,
+unrounded numeric longitudes, signs, whole-sign houses and planetary motion.
+Displayed decimals are formatted only after placements have been calculated.
+
+`POST /api/charts/d1-d9` (also `/charts/d1-d9`) accepts:
+
+```json
+{"timestamp":"2026-10-27T08:15:17+05:30","location_id":"1"}
+```
+
+The timestamp must have an explicit offset. The UI uses standard **IST
+(UTC+05:30)** even for historical dates, matching the Phase 6 Moon lookup.
+The server converts to Julian Day UT; D1 and D9 share the identical timestamp
+and one planetary calculation. Lahiri geocentric positions and sidereal
+`houses_ex(..., b"W", FLG_SIDEREAL)` reuse the D2 calculation services. No second
+ayanamsha subtraction occurs. Mean Rahu is retained and Ketu is derived exactly
+180 degrees opposite, without another node calculation. Ascendant has no
+retrograde status. The existing Nakshatra classifier now accepts an already
+calculated longitude, avoiding a second lunar calculation for the chart summary.
+
+D1 sign is `floor(longitude / 30) + 1`; displayed house is
+`(object_sign - ascendant_sign) % 12 + 1`. D9 divides each sign into nine
+half-open 3°20′ parts. Movable signs start in the same sign, fixed signs in the
+ninth inclusive, and dual signs in the fifth inclusive; subsequent parts advance
+one sign. Absolute full-precision longitude is compared directly against the
+107 internal boundaries, avoiding cancellation from subtracting sign starts.
+The D9 Ascendant uses that same transformation; D9 houses are relative to it.
+
+The shared SVG renderer supports D1, D2 and D9. Houses remain fixed anticlockwise
+from the top-centre Lagna. Text uses the available polygon width and accommodates
+all ten objects even in a triangular house, without clipping or overlapping.
+D2 calculations, simulation controls and transition detection retain their
+existing behavior. This phase adds no chart PDF export; existing export endpoints
+are preserved.
+
+Validation commands:
+
+```powershell
+python -m unittest discover -s tests -p 'test_*.py' -v
+node --test --test-isolation=none tests/test_d1_d9_frontend.cjs tests/test_d2_frontend.cjs tests/test_d2_transitions_frontend.cjs
+python tests/browser_d1_d9.py
+python tests/browser_d2.py
+python tests/browser_moon_tracker.py
+```
+
+The new tests check every exact Navamsa boundary and both adjacent floats,
+all modalities, standard IST historical conversion, location-dependent
+Ascendants against an independent horizon formula, identical timestamps,
+node conventions, request validation and asset parity. D1/D9 signs for all ten
+objects also match the published **7 December 1996, 10:34 IST, Chennai
+(13.0878 N, 80.2785 E)** fixture in
+[PyJHora's divisional chart tests](https://github.com/naturalstupid/PyJHora/blob/main/src/jhora/tests/pvr_tests.py).
+Its D1 degrees are published to .01 degree and are compared with .02-degree
+tolerance (the reference's apparent/true-position settings can differ slightly);
+all expected D1/D9 signs must match exactly. Browser tests check every house with
+ten occupants, mobile stacking, expansion, error recovery, duplicate submission,
+navigation, and the live tracker. Screenshots and logs stay in ignored
+`tests/scratch/`. To check an accessible Vercel Preview or Production deployment,
+set `CHART_TEST_BASE_URL` before running `tests/browser_d1_d9.py`.
+
+Deployment remains the existing FastAPI/Python backend in `api/index.py`, with
+same-origin API requests and synchronized root, `static/`, `public/`, and
+`public/static/` assets. No external Python host or frontend API secret is needed.
+The backend does not write chart files at runtime. The actual ephemeris engines
+and fallback note are returned and displayed. No `.se1` data is added: the
+application's existing Swiss-to-Moshier fallback remains explicit; unsupported
+dates return HTTP 422 instead of fabricated positions. Swiss Ephemeris licensing
+continues to apply to the existing application (AGPL or a professional license);
+this phase neither bundles extra ephemeris data nor changes the project's license.
+See [Swiss Ephemeris licensing](https://www.astro.com/swisseph/swisseph.htm) and
+[Vercel Python runtime requirements](https://vercel.com/docs/functions/runtimes/python).
+The existing project is `abhishek007/testpapa`, connected to the existing private
+GitHub repository `rajivsharma110044-beep/Testpapa`, production branch `main`.
+Vercel's FastAPI preset and existing `pip install -r requirements.txt` command
+are retained. The verified Preview build used **Python 3.12 on Linux**, including
+the native `pyswisseph` extension, and produced a **25.36 MB** function. All 36
+live API/asset/export checks passed, including all four locations, historical and
+future charts, independent Moon agreement and locally verified longitudes. No
+runtime or dependency changes were required. `.vercelignore` excludes local
+environments, secret files, caches, tests and generated reports from CLI uploads.
+The local suite passed **103 Python tests with no skips**, **12 JavaScript
+tests**, and the existing **6 D2 + 4 Moon Chromium tests**. New/deployed browser
+checks cover the new chart and original feature flows, desktop/mobile geometry,
+and actual download buttons. Test output and screenshots are kept out of Git.
+
+Live regression command (use an authenticated Vercel cookie jar via
+`CHART_TEST_COOKIE_FILE` only when the Preview is protected):
+
+```powershell
+python tests/verify_phase7_deployment.py https://testpapa.vercel.app
+```
+
 ## Phase 6: Live Moon Tracker and timestamp lookup
 
 Open **Live Moon Tracker** (or `/#moon`) for two large live cards and an

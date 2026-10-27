@@ -15,17 +15,38 @@
         ["600,0 600,300 450,150",550,125], ["300,0 600,0 450,150",450,25],
     ];
 
+    function horizontalRange(points, y) {
+        const vertices = points.split(" ").map(point => point.split(",").map(Number));
+        const intersections = [];
+        vertices.forEach(([x1,y1], index) => {
+            const [x2,y2] = vertices[(index+1) % vertices.length];
+            if (y1 === y2) {
+                if (y === y1) intersections.push(x1,x2);
+            } else if (y >= Math.min(y1,y2) && y <= Math.max(y1,y2)) {
+                intersections.push(x1+(y-y1)*(x2-x1)/(y2-y1));
+            }
+        });
+        return [Math.min(...intersections),Math.max(...intersections)];
+    }
+
     function renderSVG(chart, changed = [], changedHouses = []) {
-        return `<svg class="d2-chart" viewBox="-10 -10 620 620" role="img" aria-label="North Indian classical Parashari D2 chart, Lagna ${escape(chart.ascendant_sign_name)}">
-            <title>D2 · ${escape(chart.timestamp)} · Lagna ${escape(chart.ascendant_sign_name)}</title>
+        const division = chart.division || "D2";
+        return `<svg class="d2-chart" viewBox="-10 -10 620 620" role="img" aria-label="North Indian classical Parashari ${escape(division)} chart, Lagna ${escape(chart.ascendant_sign_name)}">
+            <title>${escape(division)} · ${escape(chart.timestamp)} · Lagna ${escape(chart.ascendant_sign_name)}</title>
             <rect x="-10" y="-10" width="620" height="620" fill="white" />
             ${chart.houses.map((house, index) => {
-                const [points,x,y] = regions[index];
+                const [points,x,originalY] = regions[index];
+                const upper = [1,11].includes(index), lower = [5,7].includes(index);
+                const triangle = [1,2,4,5,7,8,10,11].includes(index);
+                const y = lower ? 490 : originalY;
+                const fontSize = triangle ? 18 : 22;
+                const lineHeight = triangle ? (upper || lower ? 24 : 22) : 28;
+                const firstBaseline = upper ? 52 : y+28;
                 const occupants = house.occupants.map(abbreviation => chart.positions.find(p => p.abbreviation === abbreviation));
                 const rows = [];
                 let offset = 0;
-                const triangle = [1,2,4,5,7,8,10,11].includes(index);
-                for (const capacity of triangle ? [3,3,2,1] : [3,3,3,1]) {
+                const capacities = upper ? [4,3,2,1] : lower ? [1,2,3,4] : triangle ? [3,3,2,2] : [3,3,3,1];
+                for (const capacity of capacities) {
                     if (offset >= occupants.length) break;
                     rows.push(occupants.slice(offset,offset+capacity)); offset += capacity;
                 }
@@ -33,7 +54,14 @@
                     <title>House ${house.house} · Sign ${house.sign}</title>
                     <polygon points="${points}" class="${changedHouses.includes(house.house) ? "d2-house-changed" : ""}" fill="${changedHouses.includes(house.house) ? "#fff4dc" : index === 0 ? "#f0f7ff" : "white"}" stroke="${changedHouses.includes(house.house) ? "#b45309" : "#1c304d"}" stroke-width="1.4" />
                     <text x="${x}" y="${y}" class="d2-sign">${house.sign}${index === 0 ? " · Lagna" : ""}</text>
-                    ${rows.map((row, line) => row.map((p,column) => `<text x="${x + (column - (row.length-1)/2)*48}" y="${y + 28 + line*20}" class="d2-planet ${changed.includes(p.abbreviation) ? "d2-changed" : ""}"><title>${escape(p.name)}${p.retrograde ? " · Retrograde" : ""}</title>${p.abbreviation}${p.retrograde ? "ᵣ" : ""}</text>`).join("")).join("")}
+                    ${rows.map((row, line) => {
+                        const baseline = firstBaseline + line*lineHeight;
+                        const top = horizontalRange(points,baseline-fontSize);
+                        const bottom = horizontalRange(points,baseline+5);
+                        const left = Math.max(top[0],bottom[0])+4, right = Math.min(top[1],bottom[1])-4;
+                        const centre = (left+right)/2, spacing = Math.min(48,(right-left)/row.length);
+                        return row.map((p,column) => `<text x="${centre + (column - (row.length-1)/2)*spacing}" y="${baseline}" style="font-size:${fontSize}px" class="d2-planet ${changed.includes(p.abbreviation) ? "d2-changed" : ""}"><title>${escape(p.name)}${p.retrograde ? " · Retrograde" : ""}</title>${p.abbreviation}${p.retrograde ? "ᵣ" : ""}</text>`).join("");
+                    }).join("")}
                 </g>`;
             }).join("")}</svg>`;
     }
